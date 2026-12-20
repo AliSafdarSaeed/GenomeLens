@@ -8,13 +8,24 @@ import streamlit as st
 
 from genomelens.assembly.debruijn import build_graph, compress_paths, debruijn_assemble
 from genomelens.assembly.greedy import greedy_assemble
-from genomelens.evaluation.metrics import assembly_stats, genome_fraction, mapping_accuracy
+from genomelens.evaluation.metrics import (
+    OUTCOMES,
+    assembly_stats,
+    genome_fraction,
+    mapping_accuracy,
+    outcome_fractions,
+)
 from genomelens.evaluation.plots import compacted_graph, plot_compacted_graph, plot_mapping_track
 from genomelens.fasta import read_fasta
 from genomelens.mapping.kmer_index import build_kmer_index
 from genomelens.mapping.kmp import kmp_search
 from genomelens.mapping.naive import naive_search
-from genomelens.mapping.seed_extend import seed_extend_map
+from genomelens.mapping.seed_extend import (
+    DEFAULT_BAND,
+    DEFAULT_MAX_CANDIDATES,
+    merge_close_positions,
+    seed_extend_map,
+)
 from genomelens.mapping.smith_waterman import smith_waterman
 from genomelens.simulate import n_reads_for_coverage, simulate_reads
 
@@ -72,11 +83,14 @@ we know each read's true position and can measure accuracy exactly.
             ["Naive search", "Mapping", "String matching", "O(n·m) worst case"],
             ["Knuth-Morris-Pratt", "Mapping", "String matching", "O(n + m)"],
             ["Smith-Waterman", "Mapping (verify)", "Dynamic programming", "O(a·b)"],
+            ["Banded Smith-Waterman", "Mapping (verify)", "Dynamic programming", "O(m·w), band half-width w"],
             ["k-mer index", "Mapping (seeds)", "Hashing", "O(n) to build"],
             ["Seed-and-extend", "Mapping", "Hashing + dynamic programming", "about O(m) lookups + small DP"],
             ["Greedy overlap", "Assembly", "Greedy, NP-hard Shortest Common Superstring",
              "O(R²·L) all-pairs; about O(R·L) with our prefix index"],
             ["de Bruijn graph + Hierholzer", "Assembly", "Graphs, Eulerian path", "O(R·L) build, O(V + E) walk"],
+            ["Exact superstring (Held-Karp)", "Assembly (small inputs)", "Dynamic programming, NP-hardness",
+             "O(2^R·R²)"],
         ],
         columns=["Algorithm", "Job", "Course topic", "Time"],
     ))
@@ -90,38 +104,55 @@ def page_mapping() -> None:
     label = c1.selectbox("Genome", list(GENOMES))
     method = c2.selectbox("Method", ["Seed-and-extend", "KMP", "Naive"])
     n_reads = c1.slider("Number of reads", 10, 200, 100, step=10)
-    error_pct = c2.slider("Error rate (%)", 0.0, 5.0, 1.0, step=0.5)
+    error_pct = c2.slider("Substitution error rate (%)", 0.0, 5.0, 1.0, step=0.5)
+    indel_pct = c1.select_slider("Indel rate (%), half insertions, half deletions", [0.0, 0.5, 1.0], value=0.0)
+    alignment = c2.radio("Smith-Waterman table (seed-and-extend)",
+                         ["Full", f"Banded (w = {DEFAULT_BAND})"], horizontal=True)
     name = GENOMES[label]
     if not genome_available(name):
         return
     genome = load_genome(name)
-    reads = simulate_reads(genome, n_reads, READ_LEN, error_pct / 100, seed=42)
+    reads = simulate_reads(genome, n_reads, READ_LEN, error_pct / 100, seed=42,
+                           ins_rate=indel_pct / 200, del_rate=indel_pct / 200)
 
-    mapped, ops = [], 0
+    mapped, positions, ops, extra = [], [], 0, 0
     t0 = time.perf_counter()
     if method == "Seed-and-extend":
         index = load_index(name)
+        band = None if alignment == "Full" else DEFAULT_BAND
         for r in reads:
-            res = seed_extend_map(r.sequence, genome, index, SEED_K)
+            res = seed_extend_map(r.sequence, genome, index, SEED_K, band=band,
+                                  max_candidates=DEFAULT_MAX_CANDIDATES)
             mapped.append(res.start)
+            positions.append(res.positions)
             ops += res.ops
+            extra += res.extra_ops
     else:
         search = kmp_search if method == "KMP" else naive_search
         for r in reads:
-            positions, comps = search(genome, r.sequence)
-            mapped.append(positions[0] if positions else None)
+            hits, comps = search(genome, r.sequence)
+            mapped.append(hits[0] if hits else None)
+            positions.append(merge_close_positions(hits))
             ops += comps
     seconds = time.perf_counter() - t0
     true_starts = [r.true_start for r in reads]
 
     m1, m2, m3 = st.columns(3)
     m1.metric("Accuracy (within ±5 bp)", f"{100 * mapping_accuracy(mapped, true_starts):.1f}%")
-    m2.metric("Operations", f"{ops:,}")
+    m2.metric("Operations", f"{ops + extra:,}")
     m3.metric("Time", f"{seconds:.2f} s")
+    split = outcome_fractions(positions, true_starts)
+    cols = st.columns(4)
+    for col, o in zip(cols, OUTCOMES):
+        col.metric(o.capitalize(), f"{100 * split[o]:.1f}%")
+    st.caption("Correct: one best place, the right one. Ambiguous: several places tie for the best "
+               "score and the right one is among them (a repeat). Wrong: mapped somewhere else. "
+               "Unmapped: nothing found.")
     st.pyplot(plot_mapping_track(len(genome), true_starts, mapped))
     st.caption("Naive and KMP only find exact matches, so a read with even one error is "
                "unmapped. Seed-and-extend looks up 12-letter seeds and checks the best spot "
-               "with Smith-Waterman, so it tolerates errors.")
+               "with Smith-Waterman, whose gap moves also absorb insertions and deletions. "
+               f"The banded table only fills cells within {DEFAULT_BAND} of the expected diagonal.")
 
 
 def page_alignment() -> None:
@@ -227,6 +258,25 @@ BENCHMARK_FIGURES = [
     ("assembly_effect_of_errors.png",
      "1% errors break both assemblers into hundreds of contigs; raising de Bruijn's k-mer "
      "filter from 2 to 3 at 30x brings N50 back up from 165 to 193 bp to 2,949 to 7,831 bp."),
+    ("mapping_banded_vs_full.png",
+     "Version 2: the banded Smith-Waterman table fills 2,108 cells per read instead of 12,008 "
+     "(5.7 times fewer) and runs 2.7 to 4.2 times faster, with exactly the same accuracy in "
+     "all 22 conditions."),
+    ("mapping_accuracy_vs_indels.png",
+     "Version 2: with 1% substitutions plus 1% indels, KMP maps only 9 to 15% of reads, while "
+     "seed-and-extend (full or banded) still maps 100%, because gaps in the alignment absorb "
+     "insertions and deletions."),
+    ("mapping_outcome_split.png",
+     "Version 2: on E. coli 1.45 to 2.05% of reads are ambiguous (repeats); every one of the 22 "
+     "old error-free misses is now reported as ambiguous instead of silently placed at the "
+     "lowest copy."),
+    ("scs_runtime_vs_reads.png",
+     "Version 2: the exact shortest common superstring (Held-Karp DP) grows as 2^R: a median "
+     "70.6 s per instance at R = 20 on phiX174, while greedy takes under 0.01 s."),
+    ("scs_greedy_ratio.png",
+     "Version 2: greedy was optimal on all 290 phiX174 instances and 82 of 136 planted-repeat "
+     "instances (worst 1.24 times the optimum); on the adversarial family its ratio climbs "
+     "toward 2 (1.75 at k = 10)."),
 ]
 
 

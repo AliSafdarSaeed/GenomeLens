@@ -15,12 +15,15 @@ Two jobs follow:
 
 Both jobs are classic algorithm problems. Mapping is string matching and dynamic programming, made fast with hashing. Assembly is a graph problem whose general form (Shortest Common Superstring) is NP-hard. GenomeLens implements both families from scratch in Python, runs them on real genomes with simulated reads, and compares them on accuracy, run time and operation counts.
 
+The project has two versions. Version 1 built the pipeline: data, five mapping methods, two assemblers, benchmarks and a demo app. Version 2 adds four improvements, each with tests, a benchmark and a figure: an exact Shortest Common Superstring solver to measure greedy against the true optimum (Section 4.10), banded Smith-Waterman (4.8), insertion and deletion errors in the simulated reads (Section 3), and repeat-aware mapping that reports ambiguous reads (4.9). With the new options switched off, every Version 1 number reproduces exactly.
+
 ## 2. Background
 
-- **Read:** a substring of the genome of fixed length L = 100, possibly with substitution errors.
+- **Read:** a string of fixed length L = 100 copied from the genome, possibly with substitution errors and (Version 2) inserted or deleted letters.
 - **Coverage:** how many reads cover each genome position on average: coverage = R·L / n for R reads and genome length n.
 - **k-mer:** any substring of length k.
 - **Mapping accuracy:** the fraction of reads whose reported start is within ±5 bp of the true start.
+- **Mapping outcome (Version 2):** each read is *correct* (one best place, within ±5 bp of the truth), *ambiguous* (two or more places tie for the best score and the truth is one of them), *wrong* (mapped, but the truth is not among the best places) or *unmapped* (no seed hit).
 - **Contig:** a contiguous piece of assembled sequence. **N50:** the largest length L such that contigs of length at least L contain at least half of the assembled letters. Higher is better.
 - **Genome fraction:** the percentage of reference positions covered by exact 15-mer hits from the contigs.
 
@@ -36,6 +39,8 @@ Four reference genomes downloaded from NCBI with the E-utilities `efetch` endpoi
 | E. coli K-12 MG1655 | NC_000913.3 | 4,641,652 | mapping speed only |
 
 **Read simulator** (`src/genomelens/simulate.py`, written by us). Reads are 100 letters, forward strand only, with uniform random starts. Each letter is replaced by a different random letter with probability equal to the error rate. Every read is saved with its true start, so accuracy can be measured exactly. Grid: coverage 10x and 30x, error rates 0%, 1%, 2% and 5%, seed 42. For example SARS-CoV-2 at 10x has 2,991 reads. E. coli gets a fixed sample of 2,000 reads per error rate.
+
+**Indels (Version 2).** The simulator also takes an insertion rate and a deletion rate. The read is built letter by letter: at each step one random draw decides between a deletion (skip a genome letter), an insertion (add a random letter) or a copy (then the usual substitution draw), until the read has exactly 100 letters. The true start is the genome position of the first copied letter. When both indel rates are 0 the simulator makes exactly the same random draws as before, and all 28 old read files came out byte for byte identical. New files: phiX174, SARS-CoV-2 and lambda at 10x with 1% substitutions plus 0.5% or 1% indels, split evenly between insertions and deletions (for example SARS-CoV-2 at 1% indels: 1,477 insertions and 1,497 deletions over 2,991 reads). The 0% indel point is the existing 1% substitution file.
 
 ## 4. Algorithms
 
@@ -98,6 +103,46 @@ start = window start + genome-side alignment start - read-side alignment start
 
 Time per read: m/k = 8 lookups, plus the votes, plus a 100 × 120 Smith-Waterman table (12,000 cells), independent of genome size. Space O(m²) per read for the table, plus the index.
 
+### 4.8 Banded Smith-Waterman (dynamic programming, Version 2)
+
+The seed vote already says which diagonal the read should lie on: read letter i should line up with window letter i + d, where d is the candidate's offset in the window. A good alignment can only drift off that diagonal by the read's net number of insertions minus deletions. So we fill only the cells with |j - i - d| <= w and treat every cell outside the band as 0 (safe for local alignment, whose floor is 0 anyway).
+
+```
+for i in 1 .. |a|:
+    for j in max(1, i+d-w) .. min(|b|, i+d+w):
+        H[i][j] = max(0, H[i-1][j-1] + s(a_i, b_j), H[i-1][j] - 1, H[i][j-1] - 1)   # outside the band = 0
+```
+
+Each row is stored as an array of 2w + 1 cells. Time and space O(m·w) instead of O(m·(m + 20)). With w = 10 that is at most 100 × 21 = 2,100 cells per read instead of 12,000. w = 10 is enough because the window itself is the candidate ±10, and a read with indels drifts by its net indel count (usually 0 to 2 at 1% indels). Tests check that a band wider than the table gives exactly the full result on 100 random pairs, and that banded and full give the same score on reads with indels.
+
+### 4.9 Repeat-aware seed-and-extend (hashing + dynamic programming, Version 2)
+
+Version 1 took the single top-voted candidate (lowest position on a tie). A read from a repeat then gets one of its copies silently, and is counted wrong when that copy is not the true one. Version 2 aligns every candidate tied on the top vote count (lowest first, at most N = 10) and keeps every place that reaches the best alignment score:
+
+```
+tied = candidates with the top vote count, sorted, first 10
+for c in tied: align the read around c (full or banded)
+positions = starts whose score equals the best score, merged when within 5 bp
+ambiguous = len(positions) >= 2
+```
+
+The reported start, score and op count still come from the lowest top-voted candidate, exactly as in Version 1, so the old accuracy and op counts cannot change; the extra alignments are counted separately as `extra_ops`. N = 10 covers every repeat in our E. coli sample (at most 8 copies) and bounds the extra cost at 10 alignments per read. For naive and KMP the list of exact hits gives the positions for free.
+
+### 4.10 Exact Shortest Common Superstring by dynamic programming (Held-Karp, Version 2)
+
+To measure how good greedy really is we need the true optimum. First drop duplicate reads and reads contained in another read (checked with our KMP). Then compute ov[i][j], the longest suffix of read i that is a prefix of read j (with a prefix function on b + separator + a). The shortest superstring of an ordering is the total length minus the overlaps between neighbours, so we want the ordering with the largest total overlap: a maximum-weight Hamiltonian path, solved with the Held-Karp subset DP.
+
+```
+dp[{i}][i] = 0 for every read i
+for each subset S, for each last read i in S with dp[S][i] defined:
+    for each read j not in S:
+        dp[S + {j}][j] = max(dp[S + {j}][j], dp[S][i] + ov[i][j])    # remember the parent
+best = max over i of dp[all][i]; follow parents back to get the order
+superstring length = sum of read lengths - best
+```
+
+Time O(2^R·R²), space O(2^R·R): there are R·2^(R-1) reachable (subset, last) states (10,485,760 at R = 20), and each tries up to R next reads. The tables are flat integer arrays indexed by subset·R + last, about 168 MB at R = 20. Greedy (Section 4.6 with minimum overlap 1, after the same containment step) is the comparison.
+
 ### 4.6 Greedy overlap assembly (greedy, approximation for an NP-hard problem)
 
 Merge the two reads with the largest suffix-prefix overlap (at least 20 letters), repeat until no overlap of 20 or more is left. We do it on reads:
@@ -140,16 +185,37 @@ else:
 
 Hierholzer: follow unused edges until stuck, then back up and splice in detours. Every edge is pushed and popped once, so it is O(V + E). Building the graph is O(R·L) k-mer insertions; space O(V + E). Default k = 31 (21 to 41 tested).
 
-## 5. NP-hardness: repeats and Shortest Common Superstring
+## 5. NP-hardness: exact vs greedy Shortest Common Superstring
 
-If reads are error-free and come from one genome, assembly can be stated as: find the shortest string that contains every read as a substring. This is the **Shortest Common Superstring (SCS)** problem, which is NP-hard (Gallant, Maier and Storer, 1980). It can be written as a graph problem: make each read a vertex and each overlap a weighted edge; the best merge order is a maximum-weight Hamiltonian path, a close relative of the Travelling Salesman Problem. No polynomial-time exact algorithm is known, so practical assemblers use heuristics; greedy is one, and it is known to give a superstring at most a constant factor longer than the optimum.
+If reads are error-free and come from one genome, assembly can be stated as: find the shortest string that contains every read as a substring. This is the **Shortest Common Superstring (SCS)** problem, which is NP-hard (Gallant, Maier and Storer, 1980). In graph form each read is a vertex and each overlap a weighted edge, and the best merge order is a maximum-weight Hamiltonian path, a close relative of the Travelling Salesman Problem. No polynomial-time exact algorithm is known.
 
-**Why repeats are the hard part.** Without repeats, each read has one clear best successor and the greedy choice is right. With a repeat longer than the overlap, several reads have equally good successors and the order through the repeat is ambiguous. Greedy then commits to one merge and cannot undo it, which can collapse two copies of a repeat into one or join the wrong flanks. The shortest superstring is not even guaranteed to be the true genome: SCS compresses repeats, while the real genome keeps both copies.
+**What exact costs.** We solved SCS exactly with the Held-Karp DP (Section 4.10) on read sets cut from phiX174. The time grows as 2^R, as the analysis predicts (figure `scs_runtime_vs_reads.png`):
 
-**The de Bruijn route.** Turning reads into k-mers and asking for a path that uses every edge once makes the problem an **Eulerian path**, which Hierholzer solves in linear time. But this only moves the difficulty: when a repeat is longer than k, the graph has several Eulerian paths and only one of them is the genome, and the graph cannot tell which. Our data shows this:
+| Reads R | DP states | Median exact time | Median greedy time |
+|---|---|---|---|
+| 10 | 5,120 | 0.015 s | 0.002 s |
+| 12 | 24,576 | 0.084 s | 0.003 s |
+| 14 | 114,688 | 0.44 s | 0.004 s |
+| 16 | 524,288 | 3.0 s | 0.005 s |
+| 18 | 2,359,296 | 14.6 s | 0.006 s |
+| 20 | 10,485,760 | 70.6 s | 0.009 s |
+
+Each extra read roughly doubles the work, so R = 22 would take about 6 minutes per instance and R = 30 about 2 days. A real genome has thousands to millions of reads, so exact SCS is out of the question and assemblers must use heuristics.
+
+**How good greedy is** (figure `scs_greedy_ratio.png`, ratio = greedy length / optimal length):
+
+- **phiX174 windows:** greedy found the optimal length on **all 290 instances** (R = 4 to 20). phiX174 has almost no repeats longer than a few letters, so the largest overlap is always a safe merge. This is the honest finding: on repeat-free data greedy is as good as exact.
+- **Random genome with planted repeats** (2 or 3 exact copies of a segment 10 letters longer than the read): greedy was optimal on 82 of 136 instances; the mean ratio was 1.047 and the worst 1.243 (R = 12). The repeat makes several merges look equally good, greedy commits to one and cannot undo it. This kind only fits from R = 10 up (at R = 10 only 1 of 40 windows was long enough for two copies), so smaller R are logged as skipped.
+- **Adversarial family** c(ab)^k, (ba)^k, (ab)^k c: greedy first merges the two (ab)-rich reads on their big overlap and then cannot use the c's. Its length is 4k + 2 against an optimum of 2k + 4, so the ratio is 1.00, 1.25, 1.40, 1.50 ... 1.75 for k = 1 to 10 and tends to 2. Both lengths were checked against brute force over all orderings.
+
+So greedy has no constant-factor-1 guarantee: it can be up to about 2 times worse (the best proven bound for greedy is 3.5, and it is conjectured to be 2), but on realistic reads it is usually optimal and thousands of times faster.
+
+**Why repeats are the hard part.** Without repeats, each read has one clear best successor and the greedy choice is right. With a repeat longer than the overlap, several reads have equally good successors and the order through the repeat is ambiguous. The shortest superstring is not even guaranteed to be the true genome: SCS compresses repeats, while the real genome keeps both copies.
+
+**The de Bruijn route.** Turning reads into k-mers and asking for a path that uses every edge once makes the problem an **Eulerian path**, which Hierholzer solves in linear time. But this only moves the difficulty: when a repeat is longer than k, the graph has several Eulerian paths and only one of them is the genome. Our data shows this:
 
 - **k = 21 repeat loop.** SARS-CoV-2 at 30x, error-free, k = 21: the graph has 29,866 nodes and 29,866 edges. A simple path would have one edge fewer than nodes, so one extra edge means a repeated 20-mer that closes a loop. Hierholzer still found an Eulerian path and the result covers 99.98% of the genome, but with a loop an Eulerian path is not guaranteed to go through it in the true order. At k = 31 and k = 41 the graph is a simple path (29,859 nodes, 29,858 edges at k = 31) and the output is one 29,888 bp sequence.
-- **E. coli repeat misses in mapping.** The same issue hits mapping. On error-free E. coli reads seed-and-extend reaches 98.9%, not 100%. All 22 missed reads (of 2,000) occur several times in the genome: 3 reads occur 2 times, 11 reads 3 times, 2 reads 4 times, 3 reads 5 times, 1 read 7 times and 2 reads 8 times (repeats such as the rRNA operons). Every copy is an equally good answer, so the tie rule (lowest position) picks one and it is often the wrong one. No mapper can do better from the read alone.
+- **Repeats in mapping.** On error-free E. coli reads Version 1 seed-and-extend reached 98.9%, not 100%. All 22 missed reads occur several times in the genome (repeats such as the rRNA operons), so every copy is an equally good answer. Version 2 reports these reads as ambiguous instead of guessing (Section 7.3).
 
 ## 6. Experimental setup
 
@@ -158,6 +224,8 @@ If reads are error-free and come from one genome, assembly can be stated as: fin
 - **Mapping:** 10x read files. Naive and KMP run on a fixed sample of 200 reads per genome and error rate (seed 42); seed-and-extend on all reads. Naive and KMP are skipped on E. coli. A read's mapped start for an exact matcher is its lowest exact hit. Output: `results/benchmarks/mapping.csv`.
 - **Worst case for naive vs KMP:** genome `A` × n, read `A` × (m-1) + `C`, n from 1,000 to 50,000, m in {25, 50, 100}. Output: `mapping_worst_case.csv`.
 - **Assembly:** greedy on phiX174 10x and 30x and SARS-CoV-2 10x; de Bruijn (k = 31, min count 2) on phiX174, SARS-CoV-2 and lambda at 10x and 30x; error rates 0% and 1%; k in {21, 31, 41} on SARS-CoV-2 30x; and de Bruijn with min count 3 on the three 30x, 1% error runs. Output: `assembly.csv` (25 runs, each under 1 s).
+- **Version 2 mapping:** every seed-and-extend run aligns up to 10 tied candidates. `seed_extend_banded` (w = 10) runs on the same 16 files as `seed_extend`. On the indel files (phiX174, SARS-CoV-2, lambda; 1% substitutions plus 0.5% or 1% indels) we run KMP (200-read sample), seed-and-extend and banded seed-and-extend. New columns in `mapping.csv`: `indel_rate`, `correct`, `ambiguous`, `wrong`, `unmapped`, `extra_ops`. For every ambiguous or previously missed E. coli read, `ecoli_ambiguous_check.csv` compares the number of tied places with the number of exact copies found by KMP.
+- **Version 2 exact SCS:** read length 40 to 60 (random per instance), R distinct starts in a window of R·L/4 letters (about 4x coverage), seed 42. R = 4 to 16 with 40 instances each; R = 18 and 20 with as many instances as fit in about 2 minutes (7 and 3 for phiX174, 12 and 3 for planted repeats). Plus the adversarial family for k = 1 to 10. Output: `scs_exact.csv`.
 
 ## 7. Results
 
@@ -229,12 +297,52 @@ N50 goes up 18 to 47 times while genome fraction barely moves. At 30x a true 31-
 
 **Effect of k** (SARS-CoV-2 30x): error-free, k = 21, 31 and 41 all give one sequence (29,886 / 29,888 / 29,888 bp). With 1% errors a larger k helps: N50 124 / 193 / 269 and contigs 676 / 480 / 343 for k = 21 / 31 / 41. A longer k-mer is less likely to repeat by chance, but more likely to contain an error, so on low-coverage data the trade-off would go the other way.
 
+### 7.3 Version 2 results
+
+**Banded Smith-Waterman** (figure `mapping_banded_vs_full.png`). Over all 22 seed-and-extend conditions (4 genomes × 4 substitution rates, plus 3 genomes × 2 indel rates):
+
+| | Full table | Banded, w = 10 |
+|---|---|---|
+| Operations per read | 11,979 to 12,008 | 2,103 to 2,108 |
+| Time per read | 3.0 to 5.3 ms | 1.0 to 1.9 ms |
+| Accuracy and outcome split | | identical in all 22 conditions |
+
+That is 5.7 times fewer cells and 2.7 to 4.2 times less time (median 3.2 times); the time gain is smaller than the cell gain because seed lookup, voting and the per-read setup cost the same in both, and a banded cell needs a little more index arithmetic. In an earlier check on 539 phiX174 reads with 1% substitutions and 1% indels, the banded score was lower than the full score on 0 reads.
+
+**Indels** (figure `mapping_accuracy_vs_indels.png`), accuracy in %, all with 1% substitutions:
+
+| Genome | Method | 0% indels | 0.5% indels | 1% indels |
+|---|---|---|---|---|
+| phiX174 | KMP | 37.0 | 21.0 | 9.0 |
+| SARS-CoV-2 | KMP | 32.0 | 25.0 | 11.5 |
+| lambda | KMP | 36.5 | 26.0 | 15.0 |
+| all three | seed-and-extend, full or banded | 100.0 | 100.0 | 100.0 |
+
+An exact matcher needs a read with no error of any kind, so indels push it down further. Seed-and-extend is unaffected: a 100-letter read still has error-free 12-letter seeds, and the alignment's gap moves absorb inserted and missing letters.
+
+**Repeat-aware mapping** (figure `mapping_outcome_split.png`). On phiX174, SARS-CoV-2 and lambda no read was ambiguous at any error rate; the few non-correct reads are unmapped at 5% errors (0.23% on SARS-CoV-2, 0.10% on lambda). On E. coli:
+
+| Errors | Old accuracy | Correct | Ambiguous | Wrong | Unmapped |
+|---|---|---|---|---|---|
+| 0% | 98.90 | 98.20 | 1.80 | 0.00 | 0.00 |
+| 1% | 98.90 | 98.10 | 1.90 | 0.00 | 0.00 |
+| 2% | 99.00 | 98.55 | 1.45 | 0.00 | 0.00 |
+| 5% | 97.05 | 97.75 | 2.05 | 0.15 | 0.05 |
+
+- On error-free reads all **22 old misses are now ambiguous**: none was really wrong. 14 more reads, which the old lowest-position rule got right by luck, are also ambiguous, 36 in total. For **all 36** the number of tied places equals the number of exact copies of the read in the genome (2 copies: 12 reads, 3: 14, 4: 4, 5: 3, 7: 1, 8: 2).
+- So `correct` is lower than the old accuracy at 0 to 2%: honest reporting moves lucky guesses into "ambiguous".
+- At 5% errors `correct` (97.75%) is *higher* than the old accuracy (97.05%). With errors, the lowest top-voted candidate is sometimes a weaker spot; aligning all tied candidates finds a better-scoring one that is the true place.
+- The extra cost: for example 1,044,000 extra cells on the 2,000 error-free E. coli reads (522 per read on average, a 4.3% increase).
+
+**Exact vs greedy SCS:** see Section 5.
+
 ## 8. Limitations
 
-- **Simulated reads only:** substitution errors only, no insertions or deletions, forward strand only, uniform coverage. Real reads have indels, reverse-complement reads, quality scores and coverage bias.
+- **Simulated reads only:** substitutions plus (Version 2) insertions and deletions at uniform rates, forward strand only, uniform coverage. Real reads also have reverse-complement reads, quality scores, error rates that change along the read, and coverage bias. The assemblers were run on substitution-only reads.
 - **Pure Python speed:** fine for genomes up to 50 kbp; E. coli was used only for mapping speed, and its k-mer index takes 10.6 s to build. Greedy assembly of E. coli was out of scope.
 - **Simple error handling in de Bruijn:** only a k-mer count filter; no tip or bubble removal.
-- **Repeats:** neither mapper nor assembler can resolve repeats longer than a read (or k); see Section 5.
+- **Repeats:** neither mapper nor assembler can resolve repeats longer than a read (or k); see Section 5. Version 2 mapping now flags such reads as ambiguous, but still cannot tell which copy is right. It aligns at most 10 tied candidates.
+- **Exact SCS** only runs up to R = 20 reads (a median 70.6 s per instance, 168 MB of tables), and on small windows, not whole genomes.
 - **Genome fraction** credits every copy of a repeated 15-mer, so it can slightly over-count on repetitive genomes. It measures coverage, not correctness of order.
 - **Wall-clock times are noisy**; operation counts are the reliable comparison.
 
@@ -243,3 +351,5 @@ N50 goes up 18 to 47 times while genome fraction barely moves. At 30x a true 31-
 For mapping, exact matchers fail as soon as reads have errors: accuracy falls from 100% to about 35% at 1% errors and to near 0% at 5%. KMP's linear-time guarantee only pays off on adversarial input (50 times fewer comparisons on the worst case), while on real DNA naive is within 8% of KMP. Seed-and-extend combines hashing and dynamic programming to stay at 99.8% or higher on the small genomes up to 5% errors, at a cost of about 12,000 operations per read whatever the genome size.
 
 For assembly, both methods rebuild the test genomes almost perfectly from error-free reads. Greedy is a heuristic for an NP-hard problem and breaks under errors because it needs exact overlaps. The de Bruijn graph turns assembly into a linear-time Eulerian path problem, but repeats and errors still break it. A coverage-aware filter matters a lot: raising the minimum k-mer count from 2 to 3 at 30x raised N50 18 to 47 times. Repeats remain the core difficulty for both jobs, which is exactly where the NP-hardness of Shortest Common Superstring comes from.
+
+Version 2 made these points measurable. The exact Held-Karp solver shows the price of optimality: 70.6 s at only 20 reads, doubling with every read. Greedy matched the optimum on all 290 repeat-free instances, fell behind by up to 24% once repeats were planted, and reaches 1.75 times the optimum on the adversarial family, whose ratio tends to 2. On the mapping side, a band of w = 10 cut the alignment work 5.7 times with no loss of accuracy, seed-and-extend kept 100% accuracy on reads with 1% indels where KMP fell to 9 to 15%, and reporting ambiguous reads showed that every E. coli read Version 1 missed was a repeat, not a mapping error.

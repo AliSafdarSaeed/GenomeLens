@@ -1,4 +1,4 @@
-"""Minimal FASTA reader and sequence cleaner (no Biopython)."""
+"""Small FASTA reader and sequence cleaner (no Biopython)."""
 
 from pathlib import Path
 

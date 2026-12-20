@@ -41,3 +41,14 @@ def test_alignment_page_default_result():
     assert not at.exception
     assert at.metric[0].value == "5"
     assert "A-GT" in at.code[0].value
+
+
+@pytest.mark.skipif(not HAVE_DATA, reason="run scripts/download_genomes.py first")
+def test_mapping_page_version2_options():
+    at = open_page("Mapping")
+    next(w for w in at.select_slider if w.label.startswith("Indel")).set_value(1.0)
+    next(w for w in at.radio if w.label.startswith("Smith-Waterman")).set_value("Banded (w = 10)").run()
+    assert not at.exception, at.exception
+    labels = [m.label for m in at.metric]
+    for outcome in ("Correct", "Ambiguous", "Wrong", "Unmapped"):
+        assert outcome in labels

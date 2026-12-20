@@ -2,6 +2,8 @@
 
 This file is the single source of truth for this project. Read it fully at the start of every session before doing anything else. It tells you what the project is, what has been done, what to do next, and how to keep this file up to date.
 
+**Versions.** GenomeLens has two versions. Version 1 (Phases 1 to 3) is the base project: data pipeline, five mapping methods, two assemblers, benchmarks, demo app and report material. Version 2 (Phase 4, extended) adds four improvements on top: exact Shortest Common Superstring vs greedy, banded Smith-Waterman, indels in the simulated reads, and repeat-aware mapping. With the Version 2 options off, every Version 1 number reproduces exactly. Phase 5 (dashboard redesign) is planned but not started.
+
 ---
 
 ## 0. How to work in this repo (read first)
@@ -9,7 +11,7 @@ This file is the single source of truth for this project. Read it fully at the s
 1. **Check where we are.** Read Section 9 (Status) to see which phase is current. Work only on that phase.
 2. **One phase per session.** Do every step of the current phase in order, then stop. Don't start the next phase until the user says so.
 3. **Say your plan before coding.** At the start of a phase, tell the user in a few lines which files you will create, which data you will use, and any choice that differs from this file and why. Then start. Don't wait for approval unless something in this file is unclear or wrong.
-4. **Minimum viable solution only.** Build exactly what the phase lists. No extra features, no extra algorithms, no refactors that weren't asked for. If you think something is missing, add it to "Ideas for later" in Section 10 instead of building it.
+4. **Build only what the phase lists.** Build exactly what the phase lists. No extra features, no extra algorithms, no refactors that weren't asked for. If you think something is missing, add it to "Ideas for later" in Section 10 instead of building it.
 5. **Algorithms are written from scratch.** The point of the project is the algorithms. Don't use Biopython, scikit-bio, regex search, `str.find`, `in` on strings, or any library that does the matching, aligning or assembling for you. Standard Python data structures (dict, list, deque) are fine.
 6. **Keep pieces separate.** One algorithm per file. Scripts in `scripts/` call code in `src/`. Downloaded files, generated files and results each have their own folder (Section 5).
 7. **Test before committing.** Run `pytest` at the end of each phase. All tests must pass.
@@ -43,20 +45,20 @@ GenomeLens implements several algorithms for each job, runs them on real public 
 
 ---
 
-## 3. MVP scope
+## 3. Scope
 
 ### In scope
 
 **Data**
 - 4 public reference genomes downloaded from NCBI (Section 6).
-- A read simulator written by us: fixed-length reads, forward strand only, random substitution errors, saved with each read's true start position.
+- A read simulator written by us: fixed-length reads, forward strand only, random substitution errors and (Version 2) insertions and deletions, saved with each read's true start position.
 
 **Mapping algorithms** (`src/genomelens/mapping/`)
 | File | Algorithm | Course topic | Expected time per read |
 |---|---|---|---|
 | `naive.py` | Naive exact search | String matching | O(n·m) worst case |
 | `kmp.py` | Knuth-Morris-Pratt exact search | String matching | O(n + m) |
-| `smith_waterman.py` | Local alignment with traceback | Dynamic programming | O(a·b) for strings of length a and b |
+| `smith_waterman.py` | Local alignment with traceback; banded version (Version 2) | Dynamic programming | O(a·b) for strings of length a and b; banded O(m·w) |
 | `kmer_index.py` | Hash index from every k-mer to its positions | Hashing | O(n) to build once |
 | `seed_extend.py` | Look up seeds in the index, vote on a start position, verify with Smith-Waterman on a small window | Hashing + DP | about O(m) lookups + small DP |
 
@@ -65,17 +67,24 @@ GenomeLens implements several algorithms for each job, runs them on real public 
 |---|---|---|---|
 | `greedy.py` | Greedy overlap merging (merge the pair with the largest suffix-prefix overlap, repeat) | Greedy, approximation for the NP-hard Shortest Common Superstring | O(R²·L) |
 | `debruijn.py` | Build the de Bruijn graph from k-mers, compress non-branching paths into contigs, and use Hierholzer's Eulerian path when the graph allows one | Graphs | O(R·L) to build, linear in edges to walk |
+| `exact_scs.py` | Exact Shortest Common Superstring by Held-Karp DP over subsets (Version 2), compared with greedy | Dynamic programming, NP-completeness | O(2^R·R²) |
 
 (n = genome length, m = read length, R = number of reads, L = read length.)
 
 **Evaluation:** accuracy, runtime and operation counts; benchmark CSVs and PNG charts.
+
+**Version 2 additions** (Phase 4)
+- Exact Shortest Common Superstring (Held-Karp) vs greedy on small read sets, including planted repeats and an adversarial family.
+- Banded Smith-Waterman (half-width w = 10) as an option in seed-and-extend.
+- Insertions and deletions in the read simulator.
+- Repeat-aware seed-and-extend: align up to 10 tied candidates and classify each read as correct, ambiguous, wrong or unmapped.
 
 **Demo:** a Streamlit app with 4 pages (Section 7, Phase 3).
 
 **Docs:** README, report notes for the written document, presentation outline.
 
 ### Out of scope (don't build)
-- Reverse-complement reads, paired-end reads, insertion and deletion errors in reads (substitutions only), quality scores, FASTQ.
+- Reverse-complement reads, paired-end reads, quality scores, FASTQ.
 - Real reads from NCBI SRA.
 - Graph error correction (tip or bubble removal) beyond the simple coverage filter in Phase 2.
 - Assembling E. coli (too large for pure Python greedy assembly).
@@ -88,7 +97,7 @@ GenomeLens implements several algorithms for each job, runs them on real public 
 
 - **Python 3.10+**, virtual environment in `.venv/`.
 - `requirements.txt`: `requests`, `numpy`, `pandas`, `matplotlib`, `streamlit`, `pytest`. Nothing else unless a phase needs it; if you add one, note why in Section 10.
-- Package code lives under `src/genomelens/`. Add a minimal `pyproject.toml` so `pip install -e .` works and imports look like `from genomelens.mapping.kmp import kmp_search`.
+- Package code lives under `src/genomelens/`. Add a small `pyproject.toml` so `pip install -e .` works and imports look like `from genomelens.mapping.kmp import kmp_search`.
 - **Reproducibility:** every random process takes a `seed` argument. Default seed is `42`.
 - **Operation counting:** each search or alignment function returns its result plus an operation count (number of character comparisons, or DP cells filled for Smith-Waterman, or index lookups for seed-and-extend). Benchmarks plot these counts as well as wall-clock time, because counts are machine-independent and line up with the complexity analysis.
 - **Docstrings:** every algorithm function gets a short docstring stating what it does, its inputs and outputs, and its time and space complexity.
@@ -121,20 +130,24 @@ genomelens/
 │   ├── mapping/
 │   │   ├── naive.py
 │   │   ├── kmp.py
-│   │   ├── smith_waterman.py
+│   │   ├── smith_waterman.py   # full and banded
 │   │   ├── kmer_index.py
 │   │   └── seed_extend.py
 │   ├── assembly/
-│   │   ├── greedy.py
-│   │   └── debruijn.py
+│   │   ├── greedy.py           # also greedy_scs (Version 2)
+│   │   ├── debruijn.py
+│   │   └── exact_scs.py        # exact SCS, Held-Karp (Version 2)
 │   └── evaluation/
-│       └── metrics.py         # mapping accuracy, assembly stats (N50, genome fraction)
+│       ├── metrics.py         # mapping accuracy and outcomes, assembly stats (N50, genome fraction)
+│       └── plots.py           # all benchmark figures
 │
 ├── scripts/                   # thin command-line entry points, no algorithm code here
 │   ├── download_genomes.py
 │   ├── simulate_reads.py
 │   ├── run_mapping_benchmarks.py
-│   └── run_assembly_benchmarks.py
+│   ├── run_worst_case_benchmark.py
+│   ├── run_assembly_benchmarks.py
+│   └── run_scs_benchmark.py   # Version 2
 │
 ├── tests/                     # pytest, one test file per algorithm file
 │
@@ -189,12 +202,13 @@ The script must skip files that already exist unless `--force` is passed.
 - Errors: each base is replaced with a different random base with probability `error_rate`.
 - Default grid: coverage 10 and 30; error rates 0.0, 0.01, 0.02, 0.05.
 - For E. coli, only generate a fixed sample of 2,000 reads (it's for mapping speed, not coverage).
+- Version 2 indel files: `data/reads/<genome>_cov10_sub0.01_indel<r>.csv` for phiX174, SARS-CoV-2 and lambda, r in {0.005, 0.01}, split evenly between insertions and deletions, with extra columns `n_sub, n_ins, n_del`. The 0% indel point is the existing `<genome>_cov10_err0.01.csv`.
 
 ---
 
 ## 7. Phases
 
-There are **3 phases**. Each ends with the end-of-phase routine in Section 8.
+There are **5 phases**. Phases 1 to 3 built Version 1, Phase 4 built Version 2, Phase 5 is planned. Each ends with the end-of-phase routine in Section 8.
 
 ### Phase 1: Setup, data and mapping
 
@@ -260,6 +274,22 @@ Goal: a working Streamlit demo and written material the user can turn into the d
 5. Final check: from a fresh clone, the README steps must work in order. Run all tests and launch the app once to confirm each page loads without errors.
 6. Run the end-of-phase routine. Commit message: `phase 3: streamlit demo and report material`.
 
+### Phase 4: Version 2 improvements
+
+Goal: four improvements, each with tests, a benchmark, a figure and a write-up. Ground rules: everything from scratch, seed 42, real numbers only. With the new options off the old benchmark numbers must come out identical; if any changes, stop, find out why and record it in Section 10. Keep each benchmark run under about 2 minutes; skip and log anything bigger. Minimal app changes only (the redesign is Phase 5).
+
+1. **Indels in the simulator.** `simulate_reads(..., sub_rate, seed, *, ins_rate, del_rate)`; reads stay exactly 100 letters; the indel code path only runs when an indel rate is above 0, so old read files stay byte-identical. Indel grid: phiX174, SARS-CoV-2, lambda at 10x, 1% substitutions plus 0, 0.5 and 1% indels.
+2. **Banded Smith-Waterman.** `banded_smith_waterman(a, b, diag, w)`, O(m·w); `seed_extend_map(..., band=None)` with default band w = 10 when used. Compare cells, time and accuracy against the full table.
+3. **Repeat-aware mapping.** `seed_extend_map(..., max_candidates=1)`: align all candidates tied on the top vote (up to 10), report every start with the best score; classify reads as correct / ambiguous / wrong / unmapped (`metrics.classify_read`). Old start, score and ops unchanged. Cross-check E. coli ambiguous reads against their exact copy counts.
+4. **Exact SCS vs greedy.** `assembly/exact_scs.py` (Held-Karp, O(2^R·R²)) and `greedy_scs`; `scripts/run_scs_benchmark.py` writes `scs_exact.csv` with phiX174 windows, a random genome with planted repeats, and the adversarial family c(ab)^k, (ba)^k, (ab)^k c (optimum 2k + 4, greedy 4k + 2, checked by brute force).
+5. Figures: `mapping_banded_vs_full.png`, `mapping_accuracy_vs_indels.png`, `mapping_outcome_split.png`, `scs_runtime_vs_reads.png`, `scs_greedy_ratio.png`.
+6. App: Mapping page gets indel and band options and the outcome split; Benchmarks page shows the new figures. Docs: README "What's new in version 2", report notes, presentation (about 14 slides).
+7. Commits: `phase 4: indels in read simulator`, `phase 4: banded smith-waterman and seed-and-extend band option`, `phase 4: repeat-aware mapping (ambiguous reads)`, `phase 4: exact shortest common superstring vs greedy`, `phase 4: benchmarks and figures`, `phase 4: docs, app updates and version 2 context`. Don't push.
+
+### Phase 5: Dashboard redesign for beginners
+
+Not started. Details to be decided with the user.
+
 ---
 
 ## 8. End-of-phase routine (do this every time)
@@ -276,17 +306,19 @@ Goal: a working Streamlit demo and written material the user can turn into the d
    - Don't push to a remote unless the user asks.
 4. Tell the user, in a few short lines: what was built, the headline results, anything skipped or broken, and that the next phase is ready when they are.
 
-**Commit as you go:** make 3 to 4 commits per phase, one after each meaningful mini-step (for example one algorithm and its tests), using the form `phase N: <what>`. Every commit must contain working code with passing tests. The last commit of the phase is the end-of-phase commit, with the message given in Section 7.
+**Commit as you go:** make 3 to 6 commits per phase, one after each meaningful mini-step (for example one algorithm and its tests), using the form `phase N: <what>`. Every commit must contain working code with passing tests. The last commit of the phase is the end-of-phase commit, with the message given in Section 7.
 
 ---
 
 ## 9. Status
 
-**Current phase:** none. All three phases are done.
+**Current phase:** Phase 5 (dashboard redesign), not started. Details to be decided with the user.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
 - [x] Phase 3: Demo app and report material
+- [x] Phase 4: Version 2 improvements
+- [ ] Phase 5: Dashboard redesign for beginners
 
 **Confirmed project facts** (fill in when the user provides them)
 - Group members: not confirmed
@@ -325,6 +357,15 @@ _Add one at the end of each phase, newest at the bottom._
 - Checks: fresh clone ran every README step in order (download, simulate, 3 benchmarks, pytest); app launched headless and answered its health check; every page loads in AppTest.
 - Skipped: nothing.
 
+**Phase 4, 2026-12-20: Version 2 improvements**
+- Built: indels in `simulate.py` (+ `scripts/simulate_reads.py`, 6 new read files), `banded_smith_waterman` in `mapping/smith_waterman.py`, `band` and `max_candidates` options and `MapResult.positions / extra_ops / ambiguous` in `mapping/seed_extend.py`, `classify_read` and `outcome_fractions` in `evaluation/metrics.py`, `assembly/exact_scs.py`, `greedy_scs` in `assembly/greedy.py`, 5 new plot functions, `scripts/run_scs_benchmark.py`, extended `scripts/run_mapping_benchmarks.py`, app Mapping and Benchmarks pages, new `tests/test_exact_scs.py` and additions to 5 test files (73 tests, all passing). 6 commits.
+- Identity check: all 28 old read files byte-identical; every old row of `mapping.csv` (44), `assembly.csv` (25) and `mapping_worst_case.csv` (36) identical in every column except `seconds`.
+- Banded (w = 10): 2,108 instead of 12,008 cells per read (5.7 times fewer), 2.7 to 4.2 times faster, accuracy and outcome split identical in all 22 conditions.
+- Indels (1% substitutions + 1% indels): KMP 9.0 / 11.5 / 15.0% on phiX174 / SARS-CoV-2 / lambda; seed-and-extend 100% full and banded.
+- Repeats: E. coli error-free 98.2% correct, 1.8% ambiguous, 0 wrong; all 22 old misses are ambiguous; for all 36 ambiguous reads the tied places equal the exact copies. Small genomes: 0 ambiguous. At 5% errors E. coli `correct` is 97.75%, above the old accuracy of 97.05% (aligning all tied candidates sometimes finds a better-scoring, true place).
+- Exact SCS: median 0.015 s at R = 10, 3.0 s at R = 16, 70.6 s at R = 20 (2^R growth). Greedy optimal on all 290 phiX174 instances; with planted repeats optimal on 82 of 136 (mean ratio 1.047, worst 1.243); adversarial ratio 1.00 to 1.75 for k = 1 to 10.
+- Skipped: R above 20 for exact SCS (about 6 minutes per instance at R = 22); the planted-repeats kind for R = 4 to 8 (two copies longer than a read do not fit) and 39 of 40 windows at R = 10.
+
 <!--
 Template:
 #### Phase N: <name> (YYYY-MM-DD)
@@ -339,7 +380,7 @@ Template:
 ## 10. Decisions, known issues and ideas for later
 
 ### Decisions
-- Reads are substitution-only, forward-strand, 100 letters, to keep the MVP small and the accuracy measurement exact.
+- Reads are forward-strand and 100 letters, to keep the project small and the accuracy measurement exact. Version 1 reads are substitution-only; Version 2 adds indels.
 - Streamlit instead of a custom front end, for speed of building.
 - Own FASTA reader instead of Biopython, so no algorithm library is imported.
 - (Phase 1) The repo root is the project folder itself (`D:\Projects\DAA`), not a nested `genomelens/` folder as drawn in Section 5.
@@ -364,15 +405,30 @@ Template:
 - (Phase 3) The live Mapping and Assembly pages use phiX174 and SARS-CoV-2 only; the Alignment page caps inputs at 30 letters. The Benchmarks page shows all 6 figures.
 - (Phase 3) Corrections to earlier notes: the E. coli misses occur 2 to 8 times (not 3 to 8; Phase 1 had checked only 6 of the 22), and E. coli accuracy at 5% errors is 97.05% (0.9705 in `mapping.csv`; the Phase 1 log rounds it to 97.1%).
 
+- (Phase 4) Band half-width w = 10: the window is the candidate ±10, so a wider band adds nothing at the edges, and reads with indels drift by their net indel count (usually 0 to 2). Banded scored lower than full on 0 of 539 phiX174 reads with 1% indels.
+- (Phase 4) Repeat-aware mapping aligns at most N = 10 tied candidates (E. coli repeats in our sample have at most 8 copies). Places within 5 bp are merged. Start, score and `ops` still come from the lowest top-voted candidate, so old accuracy and op counts cannot change; the extra alignments go in `extra_ops`. `ambiguous` is a property of `MapResult` (2 or more positions), not a stored field. All seed-and-extend rows in `mapping.csv` now use `max_candidates = 10`; naive and KMP get their positions from their exact hit list.
+- (Phase 4) The simulator's 4th positional parameter is renamed `error_rate` -> `sub_rate` (all callers pass it by position); `ins_rate` and `del_rate` are keyword-only. Indel reads draw their start from [0, n - L - L/2] to leave room for deletions. Indel files are named `<genome>_cov10_sub0.01_indel<r>.csv`; the 0% point reuses the err0.01 file.
+- (Phase 4) `mapping.csv` gains columns `indel_rate, correct, ambiguous, wrong, unmapped, extra_ops` and methods `seed_extend_banded`; new file `ecoli_ambiguous_check.csv`. The two Version 1 mapping figures filter to `indel_rate == 0` and the old methods and came out byte-identical. The per-run time limit in the mapping script is now 120 s (was 300 s); no run hit it.
+- (Phase 4) Exact SCS instances: read length random in 40 to 60, R distinct starts, window max(R·L/4, L + 2R) letters (the user's R·L/4, with a floor so small R still has R distinct starts). Planted repeats: 2 or 3 copies of L + 10 letters, one per equal slot of the window. 40 instances for R up to 16; R = 18 and 20 run as many as fit in about 2 minutes (at least 3). R is capped at 20: R = 22 is estimated at about 6 minutes per instance and about 740 MB of tables. The DP tables are `array('i')` (4 bytes per entry) instead of lists.
+- (Phase 4) `greedy_scs` = remove contained reads, then the Phase 2 `greedy_assemble` with minimum overlap 1, then concatenate the contigs. Phase 2 `greedy_assemble` is unchanged.
+- (Phase 4) The app's Mapping page shows `ops + extra_ops` as "Operations", since it runs with `max_candidates = 10`.
+- (Phase 4) Section 8 changed: 3 to 6 commits per phase (Phase 4 used 6, as the user asked). Section 0 rule 4 and Section 3 reworded ("MVP" wording removed); indels moved out of "Out of scope".
+
 ### Known issues
-- E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 2 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug.
+- E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 2 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug. Since Phase 4 these reads are reported as ambiguous.
 - Wall-clock times in `mapping.csv` are noisy (pure Python on a laptop, other programs running). Use `total_ops` for comparisons between methods.
 
 - de Bruijn with 1% errors gives N50 of only 165 to 448, and is worse at 30x than at 10x (see Phase 2 log). The fixed count-of-2 filter lets repeated errors through at high coverage; bubble removal is out of scope.
 - With k = 21 on SARS-CoV-2 30x the graph has one more edge than a simple path (29,866 nodes, 29,866 edges), so a 20-mer repeats. Hierholzer still finds an Eulerian path; it covers the genome (100% genome fraction), but with repeats an Eulerian path is not guaranteed to be in the true order.
 
-### Ideas for later (not part of the MVP)
-- Reverse-complement handling and indel errors.
+- (Phase 4) The mapping benchmark now takes about 8 minutes in total and the exact SCS benchmark about 13. Every single run stays under about 2 minutes; the longest exact SCS instance took 74.5 s.
+- (Phase 4) The planted-repeats SCS kind has only 1 instance at R = 10 and none below, because two copies of a segment longer than a read barely fit in a window of R·L/4 letters.
+
+### Ideas for later (not built yet)
+- Reverse-complement handling.
+- Affine gap penalties, and a band that widens automatically when the banded score looks too low.
+- Assembly on reads with indels.
+- Branch and bound for exact SCS, to go past R = 20.
 - Real SRA reads.
 - Tip and bubble removal in the de Bruijn graph.
 - Animated Smith-Waterman table filling.
