@@ -162,3 +162,78 @@ def test_seed_trace_typo_seed_misses():
     frames, f = seed_trace("".join(read), g, index, 12)
     assert frames[2]["hits"] == []
     assert f["candidate"] == 200 and f["start"] == 200
+
+
+# ---- greedy assembly ----
+
+from genomelens.assembly.debruijn import build_graph, eulerian_start, hierholzer  # noqa: E402
+from genomelens.assembly.greedy import greedy_assemble  # noqa: E402
+from genomelens.tracers.debruijn import build_trace, hierholzer_trace  # noqa: E402
+from genomelens.tracers.greedy import greedy_trace  # noqa: E402
+
+
+def random_reads(seed: int, alphabet: str = "ACGT"):
+    rng = random.Random(seed)
+    g = "".join(rng.choice(alphabet) for _ in range(rng.randint(20, 60)))
+    L = rng.randint(6, 12)
+    reads = [g[s: s + L] for s in (rng.randint(0, len(g) - L) for _ in range(rng.randint(3, 20)))]
+    return rng, g, reads
+
+
+@pytest.mark.parametrize("alphabet", ["AC", "ACGT"])
+def test_greedy_trace_matches_greedy_assemble(alphabet):
+    for t in range(N_RANDOM):
+        rng, _, reads = random_reads(100 + t, alphabet)
+        min_ov = rng.randint(2, 5)
+        frames, f = greedy_trace(reads, min_ov)
+        real = greedy_assemble(reads, min_ov)
+        assert f["contigs"] == real.contigs and f["checks"] == real.comparisons
+        assert len(frames) == len(f["overlaps"])
+        for c in f["chains"]:  # every read sits in its contig at the recorded offset
+            for rid, off in zip(c["reads"], c["offsets"]):
+                read = f["unique"][rid]
+                assert c["contig"][off: off + len(read)] == read
+
+
+def test_greedy_trace_hand_case():
+    frames, f = greedy_trace(["ACGTAC", "GTACGG", "ACGGTT"], 2)
+    assert f["contigs"] == ["ACGTACGGTT"]
+    assert [fr["decision"] for fr in frames].count("merge") == 2
+
+
+# ---- de Bruijn ----
+
+@pytest.mark.parametrize("alphabet", ["AC", "ACGT"])
+def test_build_trace_matches_build_graph(alphabet):
+    for t in range(N_RANDOM):
+        rng, _, reads = random_reads(300 + t, alphabet)
+        k, mc = rng.randint(3, 6), rng.randint(1, 3)
+        frames, f = build_trace(reads, k, mc)
+        real = build_graph(reads, k, mc)
+        assert set(frames[-1]["kept"]) == set(real.edge_counts)
+        assert f["graph"].out_edges == real.out_edges
+        assert len(frames) - 1 == sum(max(0, len(r) - k + 1) for r in reads)
+
+
+@pytest.mark.parametrize("alphabet", ["AC", "ACGT"])
+def test_hierholzer_trace_matches_hierholzer(alphabet):
+    walked = 0
+    for t in range(N_RANDOM * 8):
+        rng, _, reads = random_reads(500 + t, alphabet)
+        graph = build_graph(reads, rng.randint(3, 6), 1)
+        start = eulerian_start(graph)
+        if start is None:
+            continue
+        frames, path = hierholzer_trace(graph, start)
+        assert path == hierholzer(graph, start)
+        assert sum(fr["action"] == "walk" for fr in frames) == len(graph.edge_counts)
+        walked += 1
+    assert walked >= 100
+
+
+def test_debruijn_toy_rebuilds_genome():
+    g = "ATGGCGTGCAATTCCGAT"
+    reads = [g[i: i + 8] for i in range(0, len(g) - 7)]
+    graph = build_graph(reads, 4, 1)
+    _, path = hierholzer_trace(graph, eulerian_start(graph))
+    assert path[0] + "".join(n[-1] for n in path[1:]) == g

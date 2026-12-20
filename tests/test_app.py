@@ -29,9 +29,30 @@ def test_page_loads(path):
 
 
 @needs_data
-def test_greedy_assembly():
-    at = open_page("views/legacy_assembly.py")
-    at.selectbox[1].set_value("Greedy").run()
+def test_assembly_lab_options():
+    at = open_page("views/p6_assembly_lab.py")
+    assert not at.exception, at.exception
+    at.select_slider(key="al_cov").set_value(10)
+    at.select_slider(key="al_sub").set_value(0.0).run()
+    assert not at.exception, at.exception
+    contigs = [m.value for m in at.metric if m.label == "Contigs"]
+    assert contigs[0] == "1"  # greedy rebuilds error-free phiX174 at 10x in one piece
+    at.radio(key="al_mc").set_value(3)
+    at.select_slider(key="al_k").set_value(21).run()
+    assert not at.exception, at.exception
+
+
+def test_assembly_story_presets():
+    at = open_page("views/p5_assembly_story.py")
+    assert not at.exception, at.exception
+    for preset in ("A repeat (ACGAT twice)", "A tandem repeat (GCTA GCTA)", "A read with a typo"):
+        at.selectbox(key="as_preset").set_value(preset).run()
+        assert not at.exception, at.exception
+    at.radio(key="as_mc").set_value(2).run()
+    at.toggle(key="as_truth").set_value(True).run()
+    for _ in range(2):
+        at.button(key="dbg_walk__btn_step").click().run()
+    assert at.session_state["dbg_walk__step"] == 2
     assert not at.exception, at.exception
 
 
