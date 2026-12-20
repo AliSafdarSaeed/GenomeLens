@@ -276,16 +276,16 @@ Goal: a working Streamlit demo and written material the user can turn into the d
    - Don't push to a remote unless the user asks.
 4. Tell the user, in a few short lines: what was built, the headline results, anything skipped or broken, and that the next phase is ready when they are.
 
-Small mid-phase commits are fine after a meaningful step (for example after the data pipeline works), using the form `phase N: <what>`. The end-of-phase commit is required.
+**Commit as you go:** make 3 to 4 commits per phase, one after each meaningful mini-step (for example one algorithm and its tests), using the form `phase N: <what>`. Every commit must contain working code with passing tests. The last commit of the phase is the end-of-phase commit, with the message given in Section 7.
 
 ---
 
 ## 9. Status
 
-**Current phase:** Phase 2
+**Current phase:** Phase 3
 
 - [x] Phase 1: Setup, data and mapping
-- [ ] Phase 2: Assembly and evaluation
+- [x] Phase 2: Assembly and evaluation
 - [ ] Phase 3: Demo app and report material
 
 **Confirmed project facts** (fill in when the user provides them)
@@ -306,6 +306,16 @@ _Add one at the end of each phase, newest at the bottom._
   - KMP comparisons per read grow linearly with genome size: 6,835 (phiX174), 37,905 (SARS-CoV-2), 60,524 (lambda). Naive is only about 6 to 8% higher than KMP on real DNA because mismatches come early; its O(n·m) worst case does not show up on this data.
   - Seed-and-extend costs about 12,000 ops per read regardless of genome size (almost all of it the 100 x 120 Smith-Waterman table). E. coli index build: 4.64M k-mers, 3.48M distinct, 10.6 s.
 - Skipped: naive and KMP on E. coli, by design. No run hit the 5-minute limit.
+
+**Phase 2, 2026-12-20: Assembly and evaluation**
+- Built: `src/genomelens/assembly/greedy.py`, `assembly/debruijn.py`, assembly metrics in `evaluation/metrics.py` (`n50`, `assembly_stats`, `genome_fraction`), new plot functions in `evaluation/plots.py`, `scripts/run_assembly_benchmarks.py`, `scripts/run_worst_case_benchmark.py`, tests `test_greedy.py`, `test_debruijn.py` and additions to `test_metrics.py`, `test_naive.py`, `test_kmp.py` (46 tests, all passing). 5 commits.
+- Worst-case mapping (`results/benchmarks/mapping_worst_case.csv`, genome `A...A`, read `A...AC`): naive does exactly (n-m+1)·m comparisons, KMP about 2n for every m. At n = 50,000, m = 100: naive 4,990,100 comparisons (1.02 s), KMP 100,098 (0.02 s), about 50 times fewer.
+- Assembly (`results/benchmarks/assembly.csv`, 22 runs, each under 1 s):
+  - Error-free: greedy rebuilds phiX174 as one contig at 10x (5,376 bp) and 30x (5,379 bp); SARS-CoV-2 10x gives 3 contigs, N50 19,059. de Bruijn (k = 31) at 30x gives one Eulerian sequence for all three genomes: phiX174 5,376 bp, SARS-CoV-2 29,888 bp, lambda 48,496 bp. At 10x de Bruijn fragments more than greedy (phiX174 5 contigs, SARS-CoV-2 21, lambda 41), because some k-mers are seen fewer than 2 times and get filtered.
+  - 1% errors: both break up. Greedy N50 falls to 153 to 160 (239 to 1,335 contigs). de Bruijn N50 is 400 to 448 at 10x but only 165 to 193 at 30x. Unexpected: 30x is worse than 10x, because at 30x the same wrong letter at the same position shows up in 2 or more reads often enough to pass the count filter and form bubbles.
+  - Effect of k (SARS-CoV-2 30x, 1% errors): N50 124 / 193 / 269 and 676 / 480 / 343 contigs for k = 21 / 31 / 41. Error-free, every k gives one sequence.
+  - Genome fraction stays 98.6 to 100% everywhere, even for fragmented assemblies: errors break contiguity but the contigs still cover the genome.
+- Skipped: nothing. Greedy only on phiX174 10x/30x and SARS-CoV-2 10x, as specified.
 
 <!--
 Template:
@@ -332,13 +342,25 @@ Template:
 - (Phase 1) `smith_waterman` also returns the full matrix and the traceback path, for the Phase 3 alignment page. Traceback tie order: diagonal, up, left.
 - (Phase 1) Seed-and-extend mapped start = window start + genome-side alignment start - read-side alignment start, so a locally clipped read start does not shift the answer. Its op count is index lookups + DP cells.
 - (Phase 1) KMP comparison counts include building the prefix function.
+- (Phase 2) Section 8 changed at the user's request: 3 to 4 commits per phase, each with passing tests, instead of one end-of-phase commit. Phase 2 used 5 because the worst-case benchmark got its own commit.
+- (Phase 2) Greedy finds overlaps with an index of each read's first 20 letters instead of checking all R² pairs. It finds exactly the same overlaps (any overlap of 20 or more starts with the other read's first 20 letters), so the greedy result is unchanged. Reason: all-pairs on SARS-CoV-2 10x is about 8 million pairs, tens of minutes in pure Python. Worst case is still O(R²·L); on real data it is about O(R·L).
+- (Phase 2) Greedy merging is done on reads: sort overlaps largest first, accept a -> b if a has no successor, b has no predecessor and no cycle forms (union-find), then spell the chains. This is the standard read-level form of "merge the pair with the largest overlap". Duplicate reads are dropped first. Its op count is the number of (read, read, offset) overlap checks.
+- (Phase 2) de Bruijn exposes `build_graph`, `compress_paths`, `eulerian_start` and `hierholzer` separately (Phase 3 can draw the graph). `min_overlap` and `min_count` are parameters (defaults 20 and 2). The k range 21 to 41 is checked in `debruijn_assemble` only, so tests can use small k on hand-made graphs.
+- (Phase 2) Assembly stats count every contig, with no minimum length.
+- (Phase 2) Genome fraction uses the k-mer index with k = 15 (the largest Phase 1 allows) to keep random hits rare.
+- (Phase 2) New script `scripts/run_worst_case_benchmark.py` (not in Section 5). Both benchmark scripts take `--plots-only`. New figures use the validated default palette from the dataviz skill; the Phase 1 figures keep their colours.
 
 ### Known issues
 - E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 3 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug.
 - Wall-clock times in `mapping.csv` are noisy (pure Python on a laptop, other programs running). Use `total_ops` for comparisons between methods.
+
+- de Bruijn with 1% errors gives N50 of only 165 to 448, and is worse at 30x than at 10x (see Phase 2 log). The fixed count-of-2 filter lets repeated errors through at high coverage; bubble removal is out of scope.
+- With k = 21 on SARS-CoV-2 30x the graph has one more edge than a simple path (29,866 nodes, 29,866 edges), so a 20-mer repeats. Hierholzer still finds an Eulerian path; it covers the genome (100% genome fraction), but with repeats an Eulerian path is not guaranteed to be in the true order.
 
 ### Ideas for later (not part of the MVP)
 - Reverse-complement handling and indel errors.
 - Real SRA reads.
 - Tip and bubble removal in the de Bruijn graph.
 - Animated Smith-Waterman table filling.
+- A coverage-aware k-mer filter (for example a minimum count that scales with coverage), which should fix de Bruijn being worse at 30x than at 10x with errors.
+- A minimum contig length (for example 200 bp) when reporting stats, as real assemblers do.
