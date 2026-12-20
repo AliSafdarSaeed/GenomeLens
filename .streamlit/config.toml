@@ -11,3 +11,7 @@ toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+
+[global]
+# Demo presets set widget values just before the page draws them; that is intended.
+disableWidgetStateDuplicationWarning = true

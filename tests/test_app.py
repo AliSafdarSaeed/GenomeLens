@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from components import nav
+from components import nav, presets
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = str(ROOT / "app" / "streamlit_app.py")
@@ -167,3 +167,19 @@ def test_results_page_filters():
     assert not at.exception, at.exception
     at.selectbox(key="rs_metric").set_value("n_contigs").run()
     assert not at.exception, at.exception
+
+
+@needs_data
+@pytest.mark.parametrize("index", range(len(presets.PRESETS)))
+def test_demo_presets(index):
+    name, (path, values, _) = list(presets.PRESETS.items())[index]
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.button(key=f"preset_{index}").click().run()
+    assert not at.exception, at.exception
+    assert presets.PENDING not in at.session_state
+    for key, value in values.items():
+        assert at.session_state[key] == value, key
+    assert any(name in t.value for t in at.toast)
+    if name == "Mapping lab at 5% typos":
+        naive = float(next(m for m in at.metric if m.label == "Correct").value.rstrip("%"))
+        assert naive < 5

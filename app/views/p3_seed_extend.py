@@ -67,7 +67,7 @@ st.subheader("1. Exact search fails")
 c1, c2 = st.columns([4, 1], vertical_alignment="bottom")
 c1.markdown(f"This {term('read')} came from position **{true_start:,}** of phiX174. One letter (red) is a typo.",
             unsafe_allow_html=True)
-if c2.button("Another read", icon=":material/refresh:", key="se_next"):
+if c2.button("Next read", icon=":material/refresh:", key="se_next"):
     st.session_state["se_read"] = (st.session_state.get("se_read", 0) + 1) % len(examples)
     st.rerun()
 dna.show([dna.row_html(dna.seq_cells(genome[true_start:true_start + 100]), "genome"),

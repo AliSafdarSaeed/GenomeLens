@@ -5,7 +5,7 @@ GenomeLens compares classic algorithms for two jobs in genome analysis, all writ
 - **Read mapping:** find where each short DNA read belongs in a known genome (naive search, KMP, Smith-Waterman, k-mer index, seed-and-extend).
 - **Genome assembly:** rebuild a genome from reads alone (greedy overlap and de Bruijn graph with Hierholzer's algorithm).
 
-We download real genomes from NCBI, simulate reads with known true positions, and measure each algorithm's accuracy, run time and operation count. A Streamlit app demonstrates everything live.
+We download real genomes from NCBI, simulate reads with known true positions, and measure each algorithm's accuracy, run time and operation count. A Streamlit dashboard explains every algorithm step by step and runs it live.
 
 ## What's new in version 2
 
@@ -38,8 +38,8 @@ pip install -e .
 | 4. Worst-case benchmark | `python scripts/run_worst_case_benchmark.py` | `mapping_worst_case.csv`, 1 figure | a few seconds |
 | 5. Assembly benchmark | `python scripts/run_assembly_benchmarks.py` | `assembly.csv`, 3 figures | under a minute |
 | 6. Exact superstring benchmark | `python scripts/run_scs_benchmark.py` | `scs_exact.csv`, 2 figures | 40 to 50 minutes |
-| 7. Tests | `pytest` | 73 tests | about 20 seconds |
-| 8. Demo app | `streamlit run app/streamlit_app.py` | opens in the browser | |
+| 7. Tests | `pytest` | 128 tests | about 1.5 minutes |
+| 8. Dashboard | `streamlit run app/streamlit_app.py` (from the repo root) | opens in the browser | |
 
 Notes:
 - Step 1 skips genomes that are already downloaded; add `--force` to download again.
@@ -48,20 +48,45 @@ Notes:
 - In step 6 no single instance took more than about 95 seconds on our laptop. Instance counts are fixed (40 per R up to R = 16; at R = 18 and 20, 7 and 3 for phiX174 and 30 for planted repeats), so a rerun gives the same rows on any machine. `--only-repeats` reruns just the planted-repeats part.
 - Some tests and the app need the downloaded genomes; without them those tests are skipped.
 
-## Demo app pages
+## Dashboard
 
-- **How it works:** the problem in plain words and how each algorithm links to a course topic.
-- **Mapping:** map up to 200 simulated reads live with naive, KMP or seed-and-extend, with optional indels and a full or banded alignment table, and see the correct / ambiguous / wrong / unmapped split.
-- **Alignment:** the Smith-Waterman table for two sequences, with the traceback highlighted.
-- **Assembly:** assemble phiX174 or SARS-CoV-2 live and see the compacted de Bruijn graph.
-- **Benchmarks:** all figures, each with a one-line summary.
+Version 2 comes with a dashboard written for someone who has never seen these algorithms. Run it from the repo root (so the theme in `.streamlit/config.toml` is used):
+
+```
+streamlit run app/streamlit_app.py
+```
+
+![Start page](docs/screenshots/start.png)
+
+The sidebar follows a learning path. Every page has the same shape: a short summary, a "Why it matters" note, the interactive part, a "What to notice" box with 1 to 3 takeaways, and a collapsed "Under the hood" section with pseudocode, Big-O, the course topic and the source file.
+
+| Section | Page | What you can do |
+|---|---|---|
+| Start | Start here | The whole project in four pictures and four numbers |
+| | DNA and reads | Cut a piece of phiX174 into reads, add typos and indels, watch the coverage |
+| Finding reads | Exact search: naive vs KMP | Step through both searches letter by letter, including KMP's prefix table |
+| | Reads with typos: seed-and-extend | Seeds and votes, then the Smith-Waterman table filled cell by cell, full or banded |
+| | Mapping lab | Map up to 200 reads with all three methods at once on phiX174 or SARS-CoV-2 |
+| Rebuilding genomes | Rebuilding a genome | Greedy merging and the de Bruijn graph with Hierholzer's walk, on a toy genome |
+| | Assembly lab | Greedy and de Bruijn side by side, with contig positions and the compacted graph |
+| | Why assembly is hard | Exact superstring vs greedy live for up to 10 reads, and the trap where greedy fails |
+| Results | Results | Key findings and every benchmark as an interactive chart, with CSV and PNG downloads |
+| Reference | Glossary, About | Every term in plain words; algorithms, data and versions |
+
+![Mapping lab](docs/screenshots/mapping_lab.png)
+
+The animations come from small tracers in `src/genomelens/tracers/` that copy each algorithm's loop step by step. Tests check on hundreds of random inputs that every tracer ends with exactly the real function's answer. Every number in the app's text is computed from `results/benchmarks/*.csv` when the page loads.
+
+For a live demo, turn on **Presentation mode** in the sidebar (bigger text, no "Under the hood" sections) and use the **Demo presets**, which open a page with prepared settings: the KMP worst case, a read with one typo, the banded table, the mapping lab at 5% typos, 30x with 1% typos (min count 2 then 3), and the greedy trap. `docs/demo_script.md` is a 7 to 8 minute walkthrough.
+
+![Results](docs/screenshots/results.png)
 
 ## Layout
 
-- `src/genomelens/`: the algorithms (one per file under `mapping/` and `assembly/`), the FASTA reader, read simulator, metrics and plots
+- `src/genomelens/`: the algorithms (one per file under `mapping/` and `assembly/`), the FASTA reader, read simulator, metrics and plots, and the step-by-step tracers used by the dashboard (`tracers/`)
 - `scripts/`: command-line entry points (no algorithm code)
 - `tests/`: pytest tests
-- `app/`: the Streamlit demo
+- `app/`: the Streamlit dashboard (`streamlit_app.py`, pages in `app/views/`, shared parts in `app/components/`)
 - `data/`: downloaded genomes and simulated reads (not committed; `data/MANIFEST.md` lists the sources)
 - `results/`: benchmark CSVs and figures
-- `docs/`: report notes and presentation outline
+- `docs/`: report notes, presentation outline, demo script and dashboard screenshots

@@ -13,7 +13,7 @@ if str(APP_DIR) not in sys.path:  # AppTest does not add the script folder, stre
 
 import streamlit as st  # noqa: E402
 
-from components import nav, style  # noqa: E402
+from components import nav, presets, style  # noqa: E402
 
 st.set_page_config(page_title="GenomeLens", page_icon=":material/genetics:", layout="wide",
                    initial_sidebar_state="expanded")
@@ -23,6 +23,8 @@ for p in nav.PAGES:
     pages.setdefault(p.section, []).append(
         st.Page(p.path, title=p.title, icon=p.icon, url_path=p.url, default=p is nav.PAGES[0]))
 current = st.navigation({s: pages[s] for s in nav.SECTIONS if s in pages})
+current_path = next(p.path for p in nav.PAGES if p.url == current.url_path or (p is nav.PAGES[0] and not current.url_path))
+presets.apply(current_path)
 
 with st.sidebar:
     where = nav.progress(current.title)
@@ -30,6 +32,7 @@ with st.sidebar:
         st.progress(where[0] / where[1], text=f"Page {where[0]} of {where[1]}")
     st.toggle("Presentation mode", key="presentation",
               help="Hides the 'Under the hood' details and uses bigger text, for the live demo.")
+    presets.sidebar()
     st.caption("CS-251 Design and Analysis of Algorithms, SEECS NUST, Fall 2026")
 
 style.inject_css()

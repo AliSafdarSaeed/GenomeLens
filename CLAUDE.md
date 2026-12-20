@@ -2,7 +2,7 @@
 
 This file is the single source of truth for this project. Read it fully at the start of every session before doing anything else. It tells you what the project is, what has been done, what to do next, and how to keep this file up to date.
 
-**Versions.** GenomeLens has two versions. Version 1 (Phases 1 to 3) is the base project: data pipeline, five mapping methods, two assemblers, benchmarks, demo app and report material. Version 2 (Phase 4, extended) adds four improvements on top: exact Shortest Common Superstring vs greedy, banded Smith-Waterman, indels in the simulated reads, and repeat-aware mapping. With the Version 2 options off, every Version 1 number reproduces exactly. Phase 5 (dashboard redesign) is planned but not started.
+**Versions.** GenomeLens has two versions. Version 1 (Phases 1 to 3) is the base project: data pipeline, five mapping methods, two assemblers, benchmarks, demo app and report material. Version 2 (Phase 4, extended) adds four improvements on top: exact Shortest Common Superstring vs greedy, banded Smith-Waterman, indels in the simulated reads, and repeat-aware mapping. With the Version 2 options off, every Version 1 number reproduces exactly. Phase 5 replaced the demo app with a dashboard for beginners (step-by-step animations, live labs, interactive results); it changed no algorithm and no result.
 
 ---
 
@@ -96,7 +96,7 @@ GenomeLens implements several algorithms for each job, runs them on real public 
 ## 4. Tech stack and conventions
 
 - **Python 3.10+**, virtual environment in `.venv/`.
-- `requirements.txt`: `requests`, `numpy`, `pandas`, `matplotlib`, `streamlit`, `pytest`. Nothing else unless a phase needs it; if you add one, note why in Section 10.
+- `requirements.txt`: `requests`, `numpy`, `pandas`, `matplotlib`, `streamlit` (1.45 or newer), `plotly`, `pytest`. Nothing else unless a phase needs it; if you add one, note why in Section 10.
 - Package code lives under `src/genomelens/`. Add a small `pyproject.toml` so `pip install -e .` works and imports look like `from genomelens.mapping.kmp import kmp_search`.
 - **Reproducibility:** every random process takes a `seed` argument. Default seed is `42`.
 - **Operation counting:** each search or alignment function returns its result plus an operation count (number of character comparisons, or DP cells filled for Smith-Waterman, or index lookups for seed-and-extend). Benchmarks plot these counts as well as wall-clock time, because counts are machine-independent and line up with the complexity analysis.
@@ -137,9 +137,15 @@ genomelens/
 │   │   ├── greedy.py           # also greedy_scs (Version 2)
 │   │   ├── debruijn.py
 │   │   └── exact_scs.py        # exact SCS, Held-Karp (Version 2)
-│   └── evaluation/
-│       ├── metrics.py         # mapping accuracy and outcomes, assembly stats (N50, genome fraction)
-│       └── plots.py           # all benchmark figures
+│   ├── evaluation/
+│   │   ├── metrics.py         # mapping accuracy and outcomes, assembly stats (N50, genome fraction)
+│   │   └── plots.py           # all benchmark figures
+│   └── tracers/               # step-by-step copies of the algorithms for the dashboard (Phase 5)
+│       ├── exact_search.py    # naive, KMP prefix table, KMP scan
+│       ├── smith_waterman.py  # full and banded table fill and traceback
+│       ├── seeds.py           # seed lookups and votes
+│       ├── greedy.py          # overlaps considered, merges, chains
+│       └── debruijn.py        # k-mer counting and Hierholzer's walk
 │
 ├── scripts/                   # thin command-line entry points, no algorithm code here
 │   ├── download_genomes.py
@@ -155,12 +161,18 @@ genomelens/
 │   ├── benchmarks/            # CSV outputs (committed, they are small)
 │   └── figures/               # PNG charts (committed)
 │
+├── .streamlit/config.toml     # dashboard theme (Phase 5); read from the folder streamlit is run in
+│
 ├── app/
-│   └── streamlit_app.py       # demo (Phase 3)
+│   ├── streamlit_app.py       # entry point: navigation, sidebar, presets (Phase 5)
+│   ├── views/                 # one file per page: p0_start ... p8_results, p9_glossary, p10_about
+│   └── components/            # shared parts: style, nav, stepper, dna strips, charts, graphs, findings, presets, glossary
 │
 └── docs/
     ├── report_notes.md        # material for the written document (Phase 3)
-    └── presentation_outline.md
+    ├── presentation_outline.md
+    ├── demo_script.md         # 7 to 8 minute dashboard walkthrough (Phase 5)
+    └── screenshots/           # dashboard screenshots for the README (Phase 5)
 ```
 
 **.gitignore** must include: `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `data/raw/*`, `data/reads/*`, but keep `data/raw/.gitkeep` and `data/reads/.gitkeep` (use `!` rules). Downloaded and generated data are not committed; the scripts recreate them.
@@ -288,7 +300,14 @@ Goal: four improvements, each with tests, a benchmark, a figure and a write-up. 
 
 ### Phase 5: Dashboard redesign for beginners
 
-Not started. Details to be decided with the user.
+Goal: replace the Version 1 demo app with a dashboard a beginner can follow on their own, and that works for the live presentation. Owner: Hamid. Ground rules: Streamlit only (Plotly allowed); no change to the algorithms, the simulator, `evaluation/metrics.py` or anything in `results/`; existing tests keep passing (the 7 Version 1 app tests are replaced); real numbers only, computed from the CSVs at runtime; live runs only on phiX174 and SARS-CoV-2, exact SCS live only for R up to 10; pages load in about 2 s.
+
+1. **Structure and theme.** `st.navigation` with sections Start / Finding reads / Rebuilding genomes / Results / Reference, a progress hint, a Presentation mode toggle and Demo presets in the sidebar. Light theme, fixed colours per method (naive grey, KMP blue, seed-and-extend green, banded teal, greedy orange, de Bruijn purple, exact red) and per outcome (correct green, ambiguous amber, wrong red, unmapped grey). Every page: title and summary, "Why it matters", the interactive part, "What to notice" (1 to 3 takeaways), a collapsed "Under the hood" (pseudocode, Big-O, course topic, source file), Prev/Next. Every metric has a help text; terms link to a glossary.
+2. **Tracers.** `src/genomelens/tracers/` records each algorithm step by step; tests compare the tracer's final answer with the real function on at least 100 random inputs plus hand cases.
+3. **Pages.** Start here; DNA and reads; Exact search (naive and KMP steppers); Reads with typos (seeds, votes, Smith-Waterman table cell by cell or row by row, full or banded, sandbox ACGT vs AGT); Mapping lab (three methods side by side, genome track, repeats panel); Rebuilding a genome (greedy and de Bruijn steppers on a toy genome with repeat and typo presets); Assembly lab (both assemblers, contig positions, compacted graph, min count panel); Why assembly is hard (exact vs greedy live, growth chart, adversarial trap); Results (key findings, filterable charts, CSV and PNG downloads); Glossary; About.
+4. **Demo presets:** KMP worst case; one typo breaks exact search; the banded table; mapping lab at 5% typos; 30x with 1% typos, min count 2 then 3; the greedy trap.
+5. Docs: README "Dashboard" section with screenshots, `docs/demo_script.md`, one dashboard line per slide in `docs/presentation_outline.md`.
+6. Commits on branch `phase-5-dashboard`, pushed after each: `phase 5: app structure, theme and shared components`, `phase 5: start page, dna basics and glossary`, `phase 5: exact search stepper (naive vs kmp)`, `phase 5: seed-and-extend and smith-waterman steppers`, `phase 5: mapping lab with side-by-side methods`, `phase 5: assembly story and assembly lab`, `phase 5: np-hardness page and interactive results`, `phase 5: presentation mode, demo presets, polish and docs`. Merged into master through a pull request reviewed by Ali.
 
 ---
 
@@ -312,13 +331,13 @@ Not started. Details to be decided with the user.
 
 ## 9. Status
 
-**Current phase:** technical work complete (Version 2, tag `v2.0`). Phase 5 (dashboard redesign) is next, details to be decided with the user.
+**Current phase:** all five phases done: Version 2 with redesigned dashboard. Phase 5 is on branch `phase-5-dashboard`, waiting for review before it is merged into master.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
 - [x] Phase 3: Demo app and report material
 - [x] Phase 4: Version 2 improvements
-- [ ] Phase 5: Dashboard redesign for beginners
+- [x] Phase 5: Dashboard redesign for beginners
 
 **Confirmed project facts** (fill in when the user provides them)
 - Group members: not confirmed
@@ -374,6 +393,12 @@ _Add one at the end of each phase, newest at the bottom._
 - The first clone run was stopped by Claude Code during the SCS step because the laptop ran low on memory (not the script's own use, about 170 MB at R = 20); the step was rerun on its own and finished.
 - Skipped: nothing.
 
+**Phase 5, 2026-12-20: Dashboard redesign for beginners (owner: Hamid)**
+- Built: `app/streamlit_app.py` (rewritten: navigation, sidebar, presets), 11 pages in `app/views/` (`p0_start`, `p1_dna_basics`, `p2_exact_search`, `p3_seed_extend`, `p4_mapping_lab`, `p5_assembly_story`, `p6_assembly_lab`, `p7_np_hard`, `p8_results`, `p9_glossary`, `p10_about`), shared parts in `app/components/` (`style`, `nav`, `stepper`, `dna`, `charts`, `graphs`, `render_exact`, `render_align`, `findings`, `presets`, `glossary`, `data`), tracers in `src/genomelens/tracers/` (`exact_search`, `smith_waterman`, `seeds`, `greedy`, `debruijn`), `.streamlit/config.toml`, tests `test_tracers.py`, `test_app_numbers.py` and a rewritten `test_app.py`, `docs/demo_script.md`, `docs/screenshots/` (3), README "Dashboard" section, a dashboard line on every slide of the presentation outline. 8 commits on `phase-5-dashboard`.
+- Tests: 128, all passing. The 66 non-app tests from Version 2 are untouched; the 7 Version 1 app tests were replaced by dashboard tests (every page loads, widgets, steppers, all 6 presets); the tracer tests check each tracer against the real function on 100 to 1,200 random inputs plus hand cases; `test_app_numbers.py` checks the app's headline numbers against the raw CSVs.
+- Checks: no file in `mapping/`, `assembly/`, `simulate.py`, `evaluation/metrics.py` or `results/` changed (`git diff master` is empty for them). In the browser every page opened with no exception, in 0.5 to 2.2 s; the slowest live interaction (all three mappers on 200 SARS-CoV-2 reads) takes about 2.4 s the first time and is cached after. Live numbers match the CSVs (for example phiX174 30x 1%: greedy 574 contigs, N50 160; de Bruijn 83, N50 168).
+- Skipped: nothing from the plan. The About page has a placeholder for team member names.
+
 <!--
 Template:
 #### Phase N: <name> (YYYY-MM-DD)
@@ -424,6 +449,18 @@ Template:
 
 - (Cleanup) Report notes and presentation use the correct / ambiguous / wrong / unmapped split as the headline mapping metric; the Version 1 `accuracy` column stays in `mapping.csv` and is mentioned once. The app's Mapping page still shows "Accuracy" first; that is left for the Phase 5 redesign.
 
+- (Phase 5) Plotly added to `requirements.txt`: interactive charts with hover values and the de Bruijn toy graph; matplotlib stays for the benchmark figures and the compacted graph. Streamlit must be 1.45 or newer (`st.navigation` sections, fragments with `run_every`, `width="stretch"`).
+- (Phase 5) Pages live in `app/views/`, not `app/pages/`: Streamlit treats a `pages/` folder as an old-style multipage app and would list every file twice.
+- (Phase 5) Tracers are in `src/genomelens/tracers/`, not in `app/`, so they are importable and tested like the algorithms. They copy each algorithm's loop rather than add hooks to it, so the algorithm files stay untouched; the seed tracer and the toy pages call the real `smith_waterman`, `find_overlaps` and `build_graph` where no step-by-step view is needed.
+- (Phase 5) The 7 Version 1 app tests are replaced (the pages they tested are gone); their checks moved to the new pages, including the ACGT vs AGT sandbox (score 5, `A-GT`).
+- (Phase 5) Naive and KMP steppers are stacked, not side by side: 40 or more letter cells do not fit in half the screen.
+- (Phase 5) DNA and reads page: a 60, 90 or 120 letter strip (default 90) instead of a fixed 120, so the reads fit on a laptop screen.
+- (Phase 5) `.streamlit/config.toml` is at the repo root, because Streamlit reads it from the folder it is started in; the README says to run from the repo root. It also turns off the log warning for widget values set by the demo presets, which is intended.
+- (Phase 5) Demo presets: a sidebar button stores the preset name; the app switches to the page and writes the values into session state before any widget is drawn.
+- (Phase 5) The assembly lab runs greedy on every setting (also SARS-CoV-2 at 30x, which the Phase 2 benchmark grid left out): the slowest case takes 1.8 s and is cached.
+- (Phase 5) The default page is served at `/`, not `/start`.
+- (Phase 5) The dev-server launch file used with Claude Code (`.claude/launch.json`) is kept outside the repo.
+
 ### Known issues
 - E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 2 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug. Since Phase 4 these reads are reported as ambiguous.
 - Wall-clock times in `mapping.csv` are noisy (pure Python on a laptop, other programs running). Use `total_ops` for comparisons between methods.
@@ -434,6 +471,9 @@ Template:
 - (Phase 4) The mapping benchmark takes 6 to 8 minutes in total and the exact SCS benchmark 40 to 50 minutes (after the cleanup's larger repeats grid). The slowest single SCS instance took 95 s on the fresh-clone run. Every single run stays under about 2 minutes; the longest exact SCS instance took 74.5 s.
 - (Phase 4, fixed in the cleanup) The planted-repeats SCS kind had only 1 instance at R = 10 and none below; its genome is now long enough for 3 copies at every R.
 
+- (Phase 5) The About page shows a placeholder instead of the team members' names.
+- (Phase 5) `pytest` now takes about 1.5 minutes, most of it the dashboard tests that run the whole app (presets).
+
 ### Ideas for later (not built yet)
 - Reverse-complement handling.
 - Affine gap penalties, and a band that widens automatically when the banded score looks too low.
@@ -441,6 +481,6 @@ Template:
 - Branch and bound for exact SCS, to go past R = 20.
 - Real SRA reads.
 - Tip and bubble removal in the de Bruijn graph.
-- Animated Smith-Waterman table filling.
 - A coverage-aware k-mer filter (for example a minimum count that scales with coverage). Phase 3 showed min count 3 at 30x raises N50 18 to 47 times; choosing the threshold from coverage automatically is the next step.
 - A minimum contig length (for example 200 bp) when reporting stats, as real assemblers do.
+- A guided tour mode that plays the demo presets in order.
