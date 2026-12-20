@@ -307,7 +307,7 @@ Goal: replace the Version 1 demo app with a dashboard a beginner can follow on t
 3. **Pages.** Start here; DNA and reads; Exact search (naive and KMP steppers); Reads with typos (seeds, votes, Smith-Waterman table cell by cell or row by row, full or banded, sandbox ACGT vs AGT); Mapping lab (three methods side by side, genome track, repeats panel); Rebuilding a genome (greedy and de Bruijn steppers on a toy genome with repeat and typo presets); Assembly lab (both assemblers, contig positions, compacted graph, min count panel); Why assembly is hard (exact vs greedy live, growth chart, adversarial trap); Results (key findings, filterable charts, CSV and PNG downloads); Glossary; About.
 4. **Demo presets:** KMP worst case; one typo breaks exact search; the banded table; mapping lab at 5% typos; 30x with 1% typos, min count 2 then 3; the greedy trap.
 5. Docs: README "Dashboard" section with screenshots, `docs/demo_script.md`, one dashboard line per slide in `docs/presentation_outline.md`.
-6. Commits on branch `phase-5-dashboard`, pushed after each: `phase 5: app structure, theme and shared components`, `phase 5: start page, dna basics and glossary`, `phase 5: exact search stepper (naive vs kmp)`, `phase 5: seed-and-extend and smith-waterman steppers`, `phase 5: mapping lab with side-by-side methods`, `phase 5: assembly story and assembly lab`, `phase 5: np-hardness page and interactive results`, `phase 5: presentation mode, demo presets, polish and docs`. Merged into master through a pull request reviewed by Ali.
+6. Commits on branch `phase-5-dashboard`, pushed after each: `phase 5: app structure, theme and shared components`, `phase 5: start page, dna basics and glossary`, `phase 5: exact search stepper (naive vs kmp)`, `phase 5: seed-and-extend and smith-waterman steppers`, `phase 5: mapping lab with side-by-side methods`, `phase 5: assembly story and assembly lab`, `phase 5: np-hardness page and interactive results`, `phase 5: presentation mode, demo presets, polish and docs`. Fast-forwarded into master by Hamid on 2026-12-20 (no pull request).
 
 ---
 
@@ -331,7 +331,7 @@ Goal: replace the Version 1 demo app with a dashboard a beginner can follow on t
 
 ## 9. Status
 
-**Current phase:** all five phases done: Version 2 with redesigned dashboard. Phase 5 is on branch `phase-5-dashboard`, waiting for review before it is merged into master.
+**Current phase:** all five phases done: Version 2 with redesigned dashboard. Phase 5 is merged into master. No further phase is planned.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
@@ -394,7 +394,7 @@ _Add one at the end of each phase, newest at the bottom._
 - Skipped: nothing.
 
 **Phase 5, 2026-12-20: Dashboard redesign for beginners (owner: Hamid)**
-- Built: `app/streamlit_app.py` (rewritten: navigation, sidebar, presets), 11 pages in `app/views/` (`p0_start`, `p1_dna_basics`, `p2_exact_search`, `p3_seed_extend`, `p4_mapping_lab`, `p5_assembly_story`, `p6_assembly_lab`, `p7_np_hard`, `p8_results`, `p9_glossary`, `p10_about`), shared parts in `app/components/` (`style`, `nav`, `stepper`, `dna`, `charts`, `graphs`, `render_exact`, `render_align`, `findings`, `presets`, `glossary`, `data`), tracers in `src/genomelens/tracers/` (`exact_search`, `smith_waterman`, `seeds`, `greedy`, `debruijn`), `.streamlit/config.toml`, tests `test_tracers.py`, `test_app_numbers.py` and a rewritten `test_app.py`, `docs/demo_script.md`, `docs/screenshots/` (3), README "Dashboard" section, a dashboard line on every slide of the presentation outline. 8 commits on `phase-5-dashboard`.
+- Built: `app/streamlit_app.py` (rewritten: navigation, sidebar, presets), 11 pages in `app/views/` (`p0_start`, `p1_dna_basics`, `p2_exact_search`, `p3_seed_extend`, `p4_mapping_lab`, `p5_assembly_story`, `p6_assembly_lab`, `p7_np_hard`, `p8_results`, `p9_glossary`, `p10_about`), shared parts in `app/components/` (`style`, `nav`, `stepper`, `dna`, `charts`, `graphs`, `render_exact`, `render_align`, `findings`, `presets`, `glossary`, `data`), tracers in `src/genomelens/tracers/` (`exact_search`, `smith_waterman`, `seeds`, `greedy`, `debruijn`), `.streamlit/config.toml`, tests `test_tracers.py`, `test_app_numbers.py` and a rewritten `test_app.py`, `docs/demo_script.md`, `docs/screenshots/` (3), README "Dashboard" section, a dashboard line on every slide of the presentation outline. 8 commits on `phase-5-dashboard`, plus one docs follow-up; all fast-forwarded into master.
 - Tests: 128, all passing. The 66 non-app tests from Version 2 are untouched; the 7 Version 1 app tests were replaced by dashboard tests (every page loads, widgets, steppers, all 6 presets); the tracer tests check each tracer against the real function on 100 to 1,200 random inputs plus hand cases; `test_app_numbers.py` checks the app's headline numbers against the raw CSVs.
 - Checks: no file in `mapping/`, `assembly/`, `simulate.py`, `evaluation/metrics.py` or `results/` changed (`git diff master` is empty for them). In the browser every page opened with no exception, in 0.5 to 2.2 s; the slowest live interaction (all three mappers on 200 SARS-CoV-2 reads) takes about 2.4 s the first time and is cached after. Live numbers match the CSVs (for example phiX174 30x 1%: greedy 574 contigs, N50 160; de Bruijn 83, N50 168).
 - Skipped: nothing from the plan.
