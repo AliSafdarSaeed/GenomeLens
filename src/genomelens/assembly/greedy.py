@@ -100,3 +100,18 @@ def greedy_assemble(reads: list[str], min_overlap: int = 20) -> GreedyResult:
             cur = nxt
         contigs.append("".join(parts))
     return GreedyResult(contigs, checks)
+
+
+def greedy_scs(reads: list[str]) -> str:
+    """Greedy superstring: the same greedy merge rule as greedy_assemble, min overlap 1.
+
+    Contained reads are removed first (as for the exact solver), then
+    greedy_assemble merges by largest overlap down to overlaps of 1 letter, and the
+    remaining contigs are concatenated. After containment removal no two chain ends
+    can still overlap (that overlap would have been merged), so the order of
+    concatenation does not change the length.
+    Time as greedy_assemble plus O(R^2 * L) for containment.
+    """
+    from genomelens.assembly.exact_scs import remove_contained
+
+    return "".join(greedy_assemble(remove_contained(reads), min_overlap=1).contigs)
