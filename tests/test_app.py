@@ -38,11 +38,28 @@ def test_mapping_naive_and_greedy_assembly():
     assert not at.exception, at.exception
 
 
-def test_alignment_page_default_result():
-    at = open_page("views/legacy_alignment.py")
-    assert not at.exception
-    assert at.metric[0].value == "5"
-    assert "A-GT" in at.code[0].value
+@needs_data
+def test_alignment_sandbox_default_result():
+    at = open_page("views/p3_seed_extend.py")
+    assert not at.exception, at.exception
+    assert next(m for m in at.metric if m.label == "Score").value == "5"
+    assert any("A-GT" in c.value for c in at.code)
+
+
+@needs_data
+def test_seed_extend_page_widgets():
+    at = open_page("views/p3_seed_extend.py")
+    at.button(key="se_next").click().run()
+    for _ in range(2):
+        at.button(key="seeds__btn_step").click().run()
+    assert at.session_state["seeds__step"] == 2
+    at.toggle(key="se_banded").set_value(True).run()
+    assert not at.exception, at.exception
+    for mode in ("Short example, row by row", "Whole read (100 x 120), row by row"):
+        at.radio(key="se_mode").set_value(mode).run()
+        assert not at.exception, at.exception
+    at.text_input(key="sb_a").set_value("GATTACA").run()
+    assert not at.exception, at.exception
 
 
 @needs_data

@@ -62,3 +62,103 @@ def test_kmp_trace_matches_kmp_search(alphabet):
         assert len(comparing) == final[1]  # one frame per comparison, plus "found" frames
         if frames:
             assert frames[-1]["comparisons"] == final[1]
+
+
+# ---- Smith-Waterman ----
+
+from genomelens.mapping.smith_waterman import banded_smith_waterman, smith_waterman  # noqa: E402
+from genomelens.tracers.smith_waterman import sw_trace  # noqa: E402
+
+
+def random_seqs(seed: int, n: int = N_RANDOM, max_len: int = 14, alphabet: str = "ACGT"):
+    rng = random.Random(seed)
+    for _ in range(n):
+        a = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, max_len)))
+        b = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, max_len)))
+        yield rng, a, b
+
+
+def test_sw_trace_hand_case():
+    _, final = sw_trace("ACGT", "AGT")
+    assert final["score"] == 5
+    assert (final["aligned_a"], final["aligned_b"]) == ("ACGT", "A-GT")
+
+
+@pytest.mark.parametrize("alphabet", ["AC", "ACGT"])
+def test_sw_trace_matches_full_table(alphabet):
+    for _, a, b in random_seqs(4, alphabet=alphabet):
+        frames, f = sw_trace(a, b)
+        aln = smith_waterman(a, b)
+        assert (f["score"], f["a_start"], f["a_end"], f["b_start"], f["b_end"]) == \
+            (aln.score, aln.a_start, aln.a_end, aln.b_start, aln.b_end)
+        assert (f["aligned_a"], f["aligned_b"], f["cells"], f["path"]) == \
+            (aln.aligned_a, aln.aligned_b, aln.cells, aln.path)
+        for i, row in enumerate(aln.matrix):
+            for j, v in enumerate(row):
+                if i and j:
+                    assert f["H"][(i, j)] == v
+        assert sum(1 for fr in frames if fr["phase"] == "fill") == aln.cells
+
+
+@pytest.mark.parametrize("alphabet", ["AC", "ACGT"])
+def test_sw_trace_matches_banded(alphabet):
+    for rng, a, b in random_seqs(5, alphabet=alphabet):
+        diag, w = rng.randint(-3, 5), rng.randint(0, 4)
+        _, f = sw_trace(a, b, band=(diag, w))
+        aln = banded_smith_waterman(a, b, diag=diag, w=w)
+        assert (f["score"], f["a_start"], f["a_end"], f["b_start"], f["b_end"]) == \
+            (aln.score, aln.a_start, aln.a_end, aln.b_start, aln.b_end)
+        assert (f["aligned_a"], f["aligned_b"], f["cells"], f["path"]) == \
+            (aln.aligned_a, aln.aligned_b, aln.cells, aln.path)
+        assert all(abs((j - i) - diag) <= w for i, j in f["order"])
+
+
+def test_sw_trace_wide_band_equals_full():
+    _, banded = sw_trace("ACGTTGCA", "ACTTGGCA", band=(0, 20))
+    _, full = sw_trace("ACGTTGCA", "ACTTGGCA")
+    assert banded["score"] == full["score"] and banded["path"] == full["path"]
+
+
+# ---- seeds and votes ----
+
+from genomelens.mapping.kmer_index import build_kmer_index  # noqa: E402
+from genomelens.mapping.seed_extend import seed_extend_map  # noqa: E402
+from genomelens.simulate import simulate_reads  # noqa: E402
+from genomelens.tracers.seeds import seed_trace  # noqa: E402
+
+
+def random_genome(seed: int, n: int, alphabet: str = "ACGT") -> str:
+    rng = random.Random(seed)
+    return "".join(rng.choice(alphabet) for _ in range(n))
+
+
+@pytest.mark.parametrize("band", [None, 10])
+def test_seed_trace_matches_seed_extend(band):
+    rng = random.Random(6)
+    checked = 0
+    for trial in range(N_RANDOM // 3):
+        # a small genome with a planted repeat, so ties and ambiguous reads happen
+        g = random_genome(trial, 600)
+        rep = g[100:220]
+        g = g[:400] + rep + g[400 + len(rep):]
+        index = build_kmer_index(g, 12)
+        reads = simulate_reads(g, 4, 60, rng.choice([0.0, 0.02, 0.08]), seed=trial,
+                               ins_rate=rng.choice([0.0, 0.01]), del_rate=0.0)
+        for r in reads:
+            frames, f = seed_trace(r.sequence, g, index, 12, band=band, max_candidates=10)
+            real = seed_extend_map(r.sequence, g, index, 12, band=band, max_candidates=10)
+            assert f["start"] == real.start
+            assert f["positions"] == real.positions
+            assert f["lookups"] == len(frames)
+            checked += 1
+    assert checked >= 100
+
+
+def test_seed_trace_typo_seed_misses():
+    g = random_genome(9, 500)
+    index = build_kmer_index(g, 12)
+    read = list(g[200:260])
+    read[30] = "A" if read[30] != "A" else "C"  # one typo, inside the seed at offset 24
+    frames, f = seed_trace("".join(read), g, index, 12)
+    assert frames[2]["hits"] == []
+    assert f["candidate"] == 200 and f["start"] == 200
