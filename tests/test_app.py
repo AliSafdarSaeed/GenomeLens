@@ -87,3 +87,19 @@ def test_glossary_search():
     at.text_input(key="glossary_q").set_value("N50").run()
     assert not at.exception, at.exception
     assert any("N50" in m.value for m in at.markdown)
+
+
+def test_exact_search_stepper_and_presets():
+    at = open_page("views/p2_exact_search.py")
+    assert not at.exception, at.exception
+    for preset in ("Worst case: A...A vs AAAAAC", "Repeats: ACACAG in a repetitive text"):
+        at.selectbox(key="es_preset").set_value(preset).run()
+        assert not at.exception, at.exception
+    for _ in range(3):
+        at.button(key="kmp__btn_step").click().run()
+    assert at.session_state["kmp__step"] == 3
+    at.slider(key="naive__step").set_value(10).run()
+    at.button(key="naive__btn_reset").click().run()
+    assert at.session_state["naive__step"] == 0
+    at.text_input(key="es_pattern").set_value("ACACAGT").run()
+    assert not at.exception, at.exception

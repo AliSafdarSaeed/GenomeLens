@@ -21,6 +21,8 @@ class PageSpec:
 PAGES = [
     PageSpec("views/p0_start.py", "Start here", "Start", "start", ":material/home:"),
     PageSpec("views/p1_dna_basics.py", "DNA and reads", "Start", "dna-and-reads", ":material/genetics:"),
+    PageSpec("views/p2_exact_search.py", "Exact search: naive vs KMP", "Finding reads", "exact-search",
+             ":material/manage_search:"),
     PageSpec("views/legacy_mapping.py", "Mapping", "Finding reads", "mapping", ":material/search:"),
     PageSpec("views/legacy_alignment.py", "Alignment", "Finding reads", "alignment", ":material/grid_on:"),
     PageSpec("views/legacy_assembly.py", "Assembly", "Rebuilding genomes", "assembly", ":material/extension:"),
