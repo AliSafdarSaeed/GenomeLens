@@ -1,54 +1,64 @@
-"""Every page of the Streamlit app runs without an exception (Streamlit's AppTest)."""
+"""Every dashboard page runs without an exception (Streamlit AppTest)."""
 
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from components import nav
+
 ROOT = Path(__file__).resolve().parents[1]
 APP = str(ROOT / "app" / "streamlit_app.py")
 HAVE_DATA = (ROOT / "data" / "raw" / "phix174.fasta").exists()
-PAGES = ["How it works", "Mapping", "Alignment", "Assembly", "Benchmarks"]
+needs_data = pytest.mark.skipif(not HAVE_DATA, reason="run scripts/download_genomes.py first")
 
 
-def open_page(page: str) -> AppTest:
+def open_page(path: str) -> AppTest:
     at = AppTest.from_file(APP, default_timeout=120)
     at.run()
-    at.sidebar.radio[0].set_value(page).run()
+    at.switch_page(path).run()
     return at
 
 
-@pytest.mark.skipif(not HAVE_DATA, reason="run scripts/download_genomes.py first")
-@pytest.mark.parametrize("page", PAGES)
-def test_page_loads(page):
-    at = open_page(page)
+@needs_data
+@pytest.mark.parametrize("path", [p.path for p in nav.PAGES])
+def test_page_loads(path):
+    at = open_page(path)
     assert not at.exception, at.exception
     assert at.title[0].value
 
 
-@pytest.mark.skipif(not HAVE_DATA, reason="run scripts/download_genomes.py first")
+@needs_data
 def test_mapping_naive_and_greedy_assembly():
-    at = open_page("Mapping")
+    at = open_page("views/legacy_mapping.py")
     at.selectbox[1].set_value("Naive").run()
     assert not at.exception, at.exception
-    at = open_page("Assembly")
+    at = open_page("views/legacy_assembly.py")
     at.selectbox[1].set_value("Greedy").run()
     assert not at.exception, at.exception
 
 
 def test_alignment_page_default_result():
-    at = open_page("Alignment")
+    at = open_page("views/legacy_alignment.py")
     assert not at.exception
     assert at.metric[0].value == "5"
     assert "A-GT" in at.code[0].value
 
 
-@pytest.mark.skipif(not HAVE_DATA, reason="run scripts/download_genomes.py first")
+@needs_data
 def test_mapping_page_version2_options():
-    at = open_page("Mapping")
+    at = open_page("views/legacy_mapping.py")
     next(w for w in at.select_slider if w.label.startswith("Indel")).set_value(1.0)
     next(w for w in at.radio if w.label.startswith("Smith-Waterman")).set_value("Banded (w = 10)").run()
     assert not at.exception, at.exception
     labels = [m.label for m in at.metric]
     for outcome in ("Correct", "Ambiguous", "Wrong", "Unmapped"):
         assert outcome in labels
+
+
+def test_presentation_mode_toggles():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.toggle(key="presentation").set_value(True).run()
+    assert not at.exception, at.exception
+    at.toggle(key="presentation").set_value(False).run()
+    assert not at.exception, at.exception
