@@ -25,7 +25,7 @@ PAGES = [
              ":material/manage_search:"),
     PageSpec("views/p3_seed_extend.py", "Reads with typos: seed-and-extend", "Finding reads", "seed-and-extend",
              ":material/grid_on:"),
-    PageSpec("views/legacy_mapping.py", "Mapping", "Finding reads", "mapping", ":material/search:"),
+    PageSpec("views/p4_mapping_lab.py", "Mapping lab", "Finding reads", "mapping-lab", ":material/science:"),
     PageSpec("views/legacy_assembly.py", "Assembly", "Rebuilding genomes", "assembly", ":material/extension:"),
     PageSpec("views/legacy_benchmarks.py", "Benchmarks", "Results", "results", ":material/bar_chart:"),
     PageSpec("views/p9_glossary.py", "Glossary", "Reference", "glossary", ":material/menu_book:", on_path=False),

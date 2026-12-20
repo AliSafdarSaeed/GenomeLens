@@ -29,10 +29,7 @@ def test_page_loads(path):
 
 
 @needs_data
-def test_mapping_naive_and_greedy_assembly():
-    at = open_page("views/legacy_mapping.py")
-    at.selectbox[1].set_value("Naive").run()
-    assert not at.exception, at.exception
+def test_greedy_assembly():
     at = open_page("views/legacy_assembly.py")
     at.selectbox[1].set_value("Greedy").run()
     assert not at.exception, at.exception
@@ -63,14 +60,26 @@ def test_seed_extend_page_widgets():
 
 
 @needs_data
-def test_mapping_page_version2_options():
-    at = open_page("views/legacy_mapping.py")
-    next(w for w in at.select_slider if w.label.startswith("Indel")).set_value(1.0)
-    next(w for w in at.radio if w.label.startswith("Smith-Waterman")).set_value("Banded (w = 10)").run()
+def test_mapping_lab_options():
+    at = open_page("views/p4_mapping_lab.py")
     assert not at.exception, at.exception
-    labels = [m.label for m in at.metric]
-    for outcome in ("Correct", "Ambiguous", "Wrong", "Unmapped"):
-        assert outcome in labels
+    at.slider(key="ml_n").set_value(30)
+    at.select_slider(key="ml_indel").set_value(1.0)
+    at.radio(key="ml_table").set_value("Banded (w = 10)").run()
+    assert not at.exception, at.exception
+    assert sum(m.label == "Correct" for m in at.metric) == 3
+    at.selectbox(key="ml_genome").set_value("SARS-CoV-2 (29,903 letters)").run()
+    assert not at.exception, at.exception
+
+
+@needs_data
+def test_mapping_lab_exact_methods_fail_on_typos():
+    at = open_page("views/p4_mapping_lab.py")
+    at.slider(key="ml_n").set_value(50)
+    at.slider(key="ml_sub").set_value(5.0).run()
+    correct = [float(m.value.rstrip("%")) for m in at.metric if m.label == "Correct"]
+    naive, kmp, seed = correct
+    assert naive == kmp < 10 < 90 < seed
 
 
 def test_presentation_mode_toggles():

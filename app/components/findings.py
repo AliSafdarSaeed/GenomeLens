@@ -68,7 +68,13 @@ def indel_results(indel_rate: float = 0.01) -> dict[str, dict[str, float]]:
 
 def ecoli_ambiguity() -> dict[str, int]:
     df = load_csv("ecoli_ambiguous_check")
-    return {"n_ambiguous": int((df["outcome"] == "ambiguous").sum()),
+    m = _mapping()
+    sample = m[(m["genome"] == "ecoli") & (m["method"] == "seed_extend") & (m["error_rate"] == 0)
+               & (m["indel_rate"] == 0)]["n_reads"]
+    small = m[m["genome"].isin(SMALL_GENOMES) & m["method"].str.startswith("seed_extend")]
+    return {"sample": int(sample.iloc[0]),
+            "small_max_ambiguous": float(small["ambiguous"].max()),
+            "n_ambiguous": int((df["outcome"] == "ambiguous").sum()),
             "n_reads": len(df),
             "tied_equals_copies": int((df["tied_positions"] == df["exact_copies"]).sum()),
             "old_misses": int(df["old_miss"].sum()),

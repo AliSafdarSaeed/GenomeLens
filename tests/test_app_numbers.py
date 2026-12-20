@@ -45,6 +45,8 @@ def test_banded_vs_full():
 
 def test_ecoli_ambiguity_check():
     a = findings.ecoli_ambiguity()
+    assert a["sample"] == 2000
+    assert a["small_max_ambiguous"] == 0
     df = csv("ecoli_ambiguous_check")
     assert a["n_reads"] == len(df)
     assert a["tied_equals_copies"] == a["n_reads"]

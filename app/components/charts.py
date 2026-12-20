@@ -79,9 +79,11 @@ def outcome_bar(fractions: dict[str, float], title: str = "", height: int = 120)
             text=[f"{v:.0f}%" if v >= 8 else ""], textposition="inside", insidetextanchor="middle",
             hovertemplate=f"{o.capitalize()}: %{{x:.1f}}%<extra></extra>",
         ))
-    fig.update_xaxes(range=[0, 100], title="Share of reads (%)", showgrid=False)
-    fig.update_yaxes(showticklabels=False)
-    return base_layout(fig, title, height=height, barmode="stack", showlegend=False)
+    fig.update_xaxes(range=[0, 100], showgrid=False, showticklabels=False, ticks="", showline=False)
+    fig.update_yaxes(showticklabels=False, showline=False)
+    base_layout(fig, title, height=height, barmode="stack", showlegend=False)
+    fig.update_layout(margin=dict(l=0, r=0, t=30 if title else 0, b=0))
+    return fig
 
 
 def pct(v: float) -> str:
