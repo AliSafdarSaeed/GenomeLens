@@ -42,3 +42,21 @@ def test_error_free_phix_reads_map_exactly():
     reads = simulate_reads(genome, 300, 100, 0.0, seed=42)
     for r in reads:
         assert seed_extend_map(r.sequence, genome, index, 12).start == r.true_start
+
+
+# ---- Version 2: banded option ----
+
+@pytest.mark.skipif(not PHIX.exists(), reason="run scripts/download_genomes.py first")
+def test_banded_maps_error_free_phix_reads_exactly():
+    _, genome = read_fasta(PHIX)
+    index = build_kmer_index(genome, 12)
+    for r in simulate_reads(genome, 300, 100, 0.0, seed=42):
+        res = seed_extend_map(r.sequence, genome, index, 12, band=10)
+        assert res.start == r.true_start
+        assert res.ops <= 8 + 100 * 21
+
+
+def test_band_none_is_the_old_full_alignment():
+    index = build_kmer_index(RANDOM_GENOME, 12)
+    res = seed_extend_map(RANDOM_GENOME[1000:1100], RANDOM_GENOME, index, 12)
+    assert res.ops == 8 + 100 * 120
