@@ -1,0 +1,344 @@
+# CLAUDE.md: GenomeLens
+
+This file is the single source of truth for this project. Read it fully at the start of every session before doing anything else. It tells you what the project is, what has been done, what to do next, and how to keep this file up to date.
+
+---
+
+## 0. How to work in this repo (read first)
+
+1. **Check where we are.** Read Section 9 (Status) to see which phase is current. Work only on that phase.
+2. **One phase per session.** Do every step of the current phase in order, then stop. Don't start the next phase until the user says so.
+3. **Say your plan before coding.** At the start of a phase, tell the user in a few lines which files you will create, which data you will use, and any choice that differs from this file and why. Then start. Don't wait for approval unless something in this file is unclear or wrong.
+4. **Minimum viable solution only.** Build exactly what the phase lists. No extra features, no extra algorithms, no refactors that weren't asked for. If you think something is missing, add it to "Ideas for later" in Section 10 instead of building it.
+5. **Algorithms are written from scratch.** The point of the project is the algorithms. Don't use Biopython, scikit-bio, regex search, `str.find`, `in` on strings, or any library that does the matching, aligning or assembling for you. Standard Python data structures (dict, list, deque) are fine.
+6. **Keep pieces separate.** One algorithm per file. Scripts in `scripts/` call code in `src/`. Downloaded files, generated files and results each have their own folder (Section 5).
+7. **Test before committing.** Run `pytest` at the end of each phase. All tests must pass.
+8. **End every phase the same way** (Section 8): update this file, commit, and give the user a short summary.
+9. **Writing style for anything the user will read** (README, report notes, app text): plain, human, concise. Don't use em dashes.
+
+---
+
+## 1. Project context
+
+**Course:** CS-251 Design and Analysis of Algorithms, Fall 2026, SEECS NUST (BSCS-13, instructor Maryam Sajjad). The semester project is 10% of the grade. The deliverables listed on the LMS are: a presentation, a document, and the code.
+
+**Topics the course covered** (use these words in docs so the link to the course is obvious): asymptotic notation and recurrences, sorting, heaps and priority queues, graphs (BFS, DFS, shortest paths, Floyd-Warshall, Johnson), greedy algorithms, linear programming and simplex, string matching (naive, KMP), dynamic programming, NP-completeness.
+
+**Other groups' proposals** follow one pattern: a real problem, 2 to 4 algorithms from the course, a comparison against a baseline with complexity analysis, real data, a visualization, and a small web demo. GenomeLens follows the same pattern.
+
+**Unknowns:** the official project requirement document hasn't been seen, and the group size and final deadline are not confirmed. If the user gives these, record them in Section 9.
+
+---
+
+## 2. The problem in plain words
+
+DNA is a long string over the letters A, C, G, T. A genome is the full DNA of an organism, from a few thousand to billions of letters. A sequencing machine can't read a genome end to end. It produces many short, random snippets called **reads** (here 100 letters each), and a small fraction of their letters are wrong.
+
+Software has to do two jobs with reads:
+
+1. **Mapping:** a finished reference genome exists. For each read, find where it belongs in the genome, even if the read has a few errors.
+2. **Assembly:** no reference exists. Rebuild the genome by stitching reads together using their overlaps.
+
+GenomeLens implements several algorithms for each job, runs them on real public genomes with simulated reads, and compares them on speed and accuracy. Because we simulate the reads, we know the true answer and can measure accuracy exactly.
+
+---
+
+## 3. MVP scope
+
+### In scope
+
+**Data**
+- 4 public reference genomes downloaded from NCBI (Section 6).
+- A read simulator written by us: fixed-length reads, forward strand only, random substitution errors, saved with each read's true start position.
+
+**Mapping algorithms** (`src/genomelens/mapping/`)
+| File | Algorithm | Course topic | Expected time per read |
+|---|---|---|---|
+| `naive.py` | Naive exact search | String matching | O(n·m) worst case |
+| `kmp.py` | Knuth-Morris-Pratt exact search | String matching | O(n + m) |
+| `smith_waterman.py` | Local alignment with traceback | Dynamic programming | O(a·b) for strings of length a and b |
+| `kmer_index.py` | Hash index from every k-mer to its positions | Hashing | O(n) to build once |
+| `seed_extend.py` | Look up seeds in the index, vote on a start position, verify with Smith-Waterman on a small window | Hashing + DP | about O(m) lookups + small DP |
+
+**Assembly algorithms** (`src/genomelens/assembly/`)
+| File | Algorithm | Course topic | Expected time |
+|---|---|---|---|
+| `greedy.py` | Greedy overlap merging (merge the pair with the largest suffix-prefix overlap, repeat) | Greedy, approximation for the NP-hard Shortest Common Superstring | O(R²·L) |
+| `debruijn.py` | Build the de Bruijn graph from k-mers, compress non-branching paths into contigs, and use Hierholzer's Eulerian path when the graph allows one | Graphs | O(R·L) to build, linear in edges to walk |
+
+(n = genome length, m = read length, R = number of reads, L = read length.)
+
+**Evaluation:** accuracy, runtime and operation counts; benchmark CSVs and PNG charts.
+
+**Demo:** a Streamlit app with 4 pages (Section 7, Phase 3).
+
+**Docs:** README, report notes for the written document, presentation outline.
+
+### Out of scope (don't build)
+- Reverse-complement reads, paired-end reads, insertion and deletion errors in reads (substitutions only), quality scores, FASTQ.
+- Real reads from NCBI SRA.
+- Graph error correction (tip or bubble removal) beyond the simple coverage filter in Phase 2.
+- Assembling E. coli (too large for pure Python greedy assembly).
+- React or any custom front end. Streamlit only.
+- Deployment.
+
+---
+
+## 4. Tech stack and conventions
+
+- **Python 3.10+**, virtual environment in `.venv/`.
+- `requirements.txt`: `requests`, `numpy`, `pandas`, `matplotlib`, `streamlit`, `pytest`. Nothing else unless a phase needs it; if you add one, note why in Section 10.
+- Package code lives under `src/genomelens/`. Add a minimal `pyproject.toml` so `pip install -e .` works and imports look like `from genomelens.mapping.kmp import kmp_search`.
+- **Reproducibility:** every random process takes a `seed` argument. Default seed is `42`.
+- **Operation counting:** each search or alignment function returns its result plus an operation count (number of character comparisons, or DP cells filled for Smith-Waterman, or index lookups for seed-and-extend). Benchmarks plot these counts as well as wall-clock time, because counts are machine-independent and line up with the complexity analysis.
+- **Docstrings:** every algorithm function gets a short docstring stating what it does, its inputs and outputs, and its time and space complexity.
+- **Positions are 0-based** everywhere.
+- Type hints on public functions. Keep functions small and readable; this code will be shown in a presentation.
+
+---
+
+## 5. Folder structure
+
+Create this at the start of Phase 1. Every folder gets a one-line `README.md` saying what goes in it (except `src/` subpackages, which get `__init__.py`).
+
+```
+genomelens/
+├── CLAUDE.md                  # this file
+├── README.md                  # how to install, run, and what the project is
+├── requirements.txt
+├── pyproject.toml
+├── .gitignore
+│
+├── data/
+│   ├── MANIFEST.md            # every downloaded file: source URL, accession, length, date
+│   ├── raw/                   # downloaded FASTA genomes (gitignored)
+│   └── reads/                 # simulated reads as CSV (gitignored)
+│
+├── src/genomelens/
+│   ├── __init__.py
+│   ├── fasta.py               # FASTA reader (our own, a few lines)
+│   ├── simulate.py            # read simulator
+│   ├── mapping/
+│   │   ├── naive.py
+│   │   ├── kmp.py
+│   │   ├── smith_waterman.py
+│   │   ├── kmer_index.py
+│   │   └── seed_extend.py
+│   ├── assembly/
+│   │   ├── greedy.py
+│   │   └── debruijn.py
+│   └── evaluation/
+│       └── metrics.py         # mapping accuracy, assembly stats (N50, genome fraction)
+│
+├── scripts/                   # thin command-line entry points, no algorithm code here
+│   ├── download_genomes.py
+│   ├── simulate_reads.py
+│   ├── run_mapping_benchmarks.py
+│   └── run_assembly_benchmarks.py
+│
+├── tests/                     # pytest, one test file per algorithm file
+│
+├── results/
+│   ├── benchmarks/            # CSV outputs (committed, they are small)
+│   └── figures/               # PNG charts (committed)
+│
+├── app/
+│   └── streamlit_app.py       # demo (Phase 3)
+│
+└── docs/
+    ├── report_notes.md        # material for the written document (Phase 3)
+    └── presentation_outline.md
+```
+
+**.gitignore** must include: `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `data/raw/*`, `data/reads/*`, but keep `data/raw/.gitkeep` and `data/reads/.gitkeep` (use `!` rules). Downloaded and generated data are not committed; the scripts recreate them.
+
+---
+
+## 6. Data sources
+
+### Reference genomes
+
+Download with `scripts/download_genomes.py` from the NCBI E-utilities efetch endpoint, one request per accession, with a short pause between requests:
+
+```
+https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=<ACCESSION>&rettype=fasta&retmode=text
+```
+
+| Short name | Accession | Expected length | Role |
+|---|---|---|---|
+| `phix174` | NC_001422.1 | 5,386 bp | Tiny test genome; every algorithm runs on it |
+| `sarscov2` | NC_045512.2 | 29,903 bp | Main demo genome |
+| `lambda` | NC_001416.1 | 48,502 bp | Medium test |
+| `ecoli` | NC_000913.3 | 4,641,652 bp | Mapping speed test only (no naive or assembly) |
+
+Save each as `data/raw/<short_name>.fasta`. After download:
+- check that the sequence length matches the table (warn, don't crash, if E. coli differs slightly; record the actual length),
+- uppercase the sequence and replace any letter that isn't A, C, G or T with `A` (log how many were replaced, expected 0),
+- append a row to `data/MANIFEST.md` with short name, accession, URL, actual length and download date.
+
+If the network request fails, retry twice. If it still fails, stop and tell the user which accession failed. Don't invent or hand-write sequences. As a fallback the user can download the FASTA manually from `https://www.ncbi.nlm.nih.gov/nuccore/<ACCESSION>` (Send to, File, FASTA) into `data/raw/`.
+
+The script must skip files that already exist unless `--force` is passed.
+
+### Simulated reads
+
+`scripts/simulate_reads.py` writes `data/reads/<genome>_cov<C>_err<E>.csv` with columns `read_id, true_start, sequence, n_errors`.
+
+- Read length: 100.
+- Number of reads: `coverage × genome_length / read_length`, rounded up.
+- Errors: each base is replaced with a different random base with probability `error_rate`.
+- Default grid: coverage 10 and 30; error rates 0.0, 0.01, 0.02, 0.05.
+- For E. coli, only generate a fixed sample of 2,000 reads (it's for mapping speed, not coverage).
+
+---
+
+## 7. Phases
+
+There are **3 phases**. Each ends with the end-of-phase routine in Section 8.
+
+### Phase 1: Setup, data and mapping
+
+Goal: the repo exists, data is downloaded, and all mapping algorithms work and are tested.
+
+1. `git init` if needed. Create the folder structure, `.gitignore`, `requirements.txt`, `pyproject.toml`, folder READMEs and a short top-level `README.md` (what it is, how to install, how to run the scripts). Create `.venv` and install.
+2. Write `fasta.py` and `scripts/download_genomes.py`. Download all 4 genomes. Fill `data/MANIFEST.md`.
+3. Write `simulate.py` and `scripts/simulate_reads.py`. Generate the default read grid.
+4. Write the mapping algorithms in this order, each with its tests before moving on:
+   - `naive.py`: returns all exact match positions + comparison count.
+   - `kmp.py`: prefix function + search; returns all exact match positions + comparison count.
+   - `smith_waterman.py`: scores match +2, mismatch -1, gap -1; returns score, start and end in both strings, the aligned strings, and cells filled. Test it on `ACGT` vs `AGT`, which must give score 5 and alignment `ACGT` / `A-GT`.
+   - `kmer_index.py`: dict from k-mer to list of positions; default k = 12 (allow 11 to 15).
+   - `seed_extend.py`: take non-overlapping seeds from the read, look them up, vote on candidate start = hit position minus seed offset, take the best candidate (ties: lowest position), run Smith-Waterman between the read and the genome window `[candidate - 10, candidate + read_len + 10]`, and return the mapped start, alignment score and op count. Return "unmapped" if no seed hits.
+5. Tests (`tests/`): small hand-made strings with known answers; naive and KMP must return identical positions on random strings; seed-and-extend must map error-free reads from phiX174 to their true positions 100% of the time.
+6. `evaluation/metrics.py`: mapping accuracy = fraction of reads whose mapped start is within ±5 of `true_start`.
+7. `scripts/run_mapping_benchmarks.py`, writing `results/benchmarks/mapping.csv` with columns `genome, method, coverage, error_rate, n_reads, accuracy, total_ops, seconds`:
+   - Use a fixed sample of 200 reads per (genome, error rate) for naive and KMP; use all sampled reads for seed-and-extend.
+   - Skip naive and KMP on E. coli (log that they were skipped and why). Skip any run estimated to exceed about 5 minutes and log it.
+   - Report seed-and-extend index build time separately as its own row (`method = index_build`).
+8. Produce figures in `results/figures/`:
+   - `mapping_ops_vs_genome_size.png` (log scale on y),
+   - `mapping_accuracy_vs_error_rate.png`.
+9. Run the end-of-phase routine. Commit message: `phase 1: data pipeline and mapping algorithms`.
+
+**Expected findings to check, not to force:** naive and KMP accuracy should drop sharply as error rate rises, because they only find exact matches; seed-and-extend should stay high. KMP op count should grow roughly linearly with genome size. If results disagree with these expectations, report the actual numbers honestly and note it in Section 10.
+
+### Phase 2: Assembly and evaluation
+
+Goal: both assemblers work, are tested, and are benchmarked on the small genomes.
+
+1. `greedy.py`: compute suffix-prefix overlaps (minimum overlap 20), repeatedly merge the pair with the largest overlap, stop when no overlap is above the minimum. Return the contigs and the number of overlap comparisons. Note in the docstring that this is a heuristic for the NP-hard Shortest Common Superstring problem. Only run it on phiX174 at 10x and 30x, and on SARS-CoV-2 at 10x (it is O(R²) and slow on bigger inputs).
+2. `debruijn.py`:
+   - build the graph: nodes are (k-1)-mers, edges are k-mers with a count; default k = 31 (allow 21 to 41),
+   - drop edges seen fewer than 2 times (a simple filter for sequencing errors),
+   - compress maximal non-branching paths into contigs (this is the main output),
+   - also implement Hierholzer's algorithm and use it to produce one sequence when the graph has an Eulerian path; otherwise return the contigs.
+   - Return contigs plus node count, edge count and time.
+3. Add to `metrics.py`:
+   - number of contigs, total length, longest contig, N50,
+   - genome fraction: percentage of the reference covered by contigs, computed by mapping each contig back with the Phase 1 k-mer index (exact k-mer hits are enough; describe the method in the docstring).
+4. Tests: a tiny genome (around 60 letters, no repeats) with error-free reads at high coverage must be rebuilt exactly by both assemblers; N50 on a hand-made list of lengths.
+5. `scripts/run_assembly_benchmarks.py`, writing `results/benchmarks/assembly.csv` with columns `genome, method, k, coverage, error_rate, n_reads, n_contigs, longest, n50, genome_fraction, seconds`. Grid: phiX174, SARS-CoV-2 and lambda (de Bruijn only for lambda), coverage 10 and 30, error rates 0.0 and 0.01, and for de Bruijn k in {21, 31, 41} on SARS-CoV-2 at 30x.
+6. Figures:
+   - `assembly_greedy_vs_debruijn.png` (N50 and time side by side),
+   - `assembly_effect_of_k.png`,
+   - `assembly_effect_of_errors.png`.
+7. Run the end-of-phase routine. Commit message: `phase 2: assembly algorithms and benchmarks`.
+
+### Phase 3: Demo app and report material
+
+Goal: a working Streamlit demo and written material the user can turn into the document and the slides.
+
+1. `app/streamlit_app.py` with a sidebar to pick the page. Keep everything fast: use phiX174 or SARS-CoV-2 and small read counts for anything that runs live; load benchmark CSVs and figures for the rest. Cache with `st.cache_data`.
+   - **How it works:** the problem in plain words (reuse Section 2), the two jobs, and a table linking each algorithm to its course topic.
+   - **Mapping:** choose genome, method, number of reads (max 200 live) and error rate. Show accuracy, op count and time, plus a simple plot of the genome as a line with read start positions as ticks (correct in one colour, wrong or unmapped in another).
+   - **Alignment:** two text inputs (defaults `ACGT` and `AGT`). Show the filled Smith-Waterman table as a dataframe with the traceback cells highlighted, the score and the aligned strings.
+   - **Assembly:** choose genome (phiX174 or SARS-CoV-2), method, k, coverage and error rate. Show contig stats and genome fraction. For phiX174 at small settings, draw the de Bruijn graph (matplotlib, only if under about 200 nodes; otherwise say it's too large to draw).
+   - **Benchmarks:** show the figures from `results/figures/` with one plain-English sentence under each saying what it shows.
+2. `docs/report_notes.md`: sections the user can paste into the document: problem and motivation, background, data, each algorithm (idea, pseudocode, time and space complexity, link to course topic), the NP-hardness discussion (Shortest Common Superstring), experimental setup, results with the real numbers from the CSVs and references to the figures, limitations (simulated substitution-only reads, forward strand only, pure Python speed), and conclusion. Use real numbers only; never invent results.
+3. `docs/presentation_outline.md`: 10 to 12 slides, each with a title, 2 to 4 bullet points and which figure or demo page to show.
+4. Update `README.md` with full run instructions: install, download, simulate, run benchmarks, launch the app (`streamlit run app/streamlit_app.py`), run tests.
+5. Final check: from a fresh clone, the README steps must work in order. Run all tests and launch the app once to confirm each page loads without errors.
+6. Run the end-of-phase routine. Commit message: `phase 3: streamlit demo and report material`.
+
+---
+
+## 8. End-of-phase routine (do this every time)
+
+1. Run `pytest`. Fix failures before going on. If something can't be fixed, record it in Section 10 under "Known issues" and tell the user.
+2. Update this file:
+   - **Section 9 Status:** tick the finished phase, set the next phase as current.
+   - **Section 9 Phase log:** add an entry with the date, what was built (file list), key results (a few real numbers from the CSVs), anything skipped and why.
+   - **Section 10:** add any decisions that changed from this file and why, known issues, and ideas for later.
+   - Don't rewrite or delete earlier log entries. Keep the rest of this file as it is unless a decision changed it; if so, edit that section and mention the change in Section 10.
+3. Commit:
+   - `git add -A` (the `.gitignore` keeps data out), then commit with the message given in the phase.
+   - Never commit `.venv/`, downloaded genomes or simulated reads.
+   - Don't push to a remote unless the user asks.
+4. Tell the user, in a few short lines: what was built, the headline results, anything skipped or broken, and that the next phase is ready when they are.
+
+Small mid-phase commits are fine after a meaningful step (for example after the data pipeline works), using the form `phase N: <what>`. The end-of-phase commit is required.
+
+---
+
+## 9. Status
+
+**Current phase:** Phase 2
+
+- [x] Phase 1: Setup, data and mapping
+- [ ] Phase 2: Assembly and evaluation
+- [ ] Phase 3: Demo app and report material
+
+**Confirmed project facts** (fill in when the user provides them)
+- Group members: not confirmed
+- Deadline: not confirmed
+- Official requirements: not seen
+
+### Phase log
+
+_Add one at the end of each phase, newest at the bottom._
+
+**Phase 1, 2026-12-20: Setup, data and mapping**
+- Built: repo skeleton (`README.md`, `requirements.txt`, `pyproject.toml`, `.gitignore`, folder READMEs), `src/genomelens/fasta.py`, `simulate.py`, `mapping/{naive,kmp,smith_waterman,kmer_index,seed_extend}.py`, `evaluation/metrics.py`, `evaluation/plots.py`, `scripts/{download_genomes,simulate_reads,run_mapping_benchmarks}.py`, 8 test files (30 tests, all passing).
+- Data: all 4 genomes downloaded with exactly the expected lengths (5,386 / 29,903 / 48,502 / 4,641,652 bp), 0 non-ACGT letters. 24 coverage read files + 4 E. coli files of 2,000 reads.
+- Results (`results/benchmarks/mapping.csv`, cov10 reads):
+  - Naive and KMP give identical accuracy: 100% at 0% errors, about 32 to 37% at 1%, 13.5 to 14.5% at 2%, 0 to 0.5% at 5%. This matches the expectation (exact matchers fail on any error; a 100-letter read is error-free with probability 0.99^100 = 37% at 1%).
+  - Seed-and-extend: 100% on phiX174, SARS-CoV-2 and lambda at 0 to 2% errors, 99.8% (SARS-CoV-2) and 99.9% (lambda) at 5%. On E. coli 98.9% at 0% and 97.1% at 5%.
+  - KMP comparisons per read grow linearly with genome size: 6,835 (phiX174), 37,905 (SARS-CoV-2), 60,524 (lambda). Naive is only about 6 to 8% higher than KMP on real DNA because mismatches come early; its O(n·m) worst case does not show up on this data.
+  - Seed-and-extend costs about 12,000 ops per read regardless of genome size (almost all of it the 100 x 120 Smith-Waterman table). E. coli index build: 4.64M k-mers, 3.48M distinct, 10.6 s.
+- Skipped: naive and KMP on E. coli, by design. No run hit the 5-minute limit.
+
+<!--
+Template:
+#### Phase N: <name> (YYYY-MM-DD)
+- Built: <files>
+- Results: <2 to 4 real numbers>
+- Skipped: <what and why>
+- Notes: <anything the next session must know>
+-->
+
+---
+
+## 10. Decisions, known issues and ideas for later
+
+### Decisions
+- Reads are substitution-only, forward-strand, 100 letters, to keep the MVP small and the accuracy measurement exact.
+- Streamlit instead of a custom front end, for speed of building.
+- Own FASTA reader instead of Biopython, so no algorithm library is imported.
+- (Phase 1) The repo root is the project folder itself (`D:\Projects\DAA`), not a nested `genomelens/` folder as drawn in Section 5.
+- (Phase 1) Mapping benchmarks use only the cov10 read files. Coverage does not change per-read cost or accuracy; cov30 would only triple run time.
+- (Phase 1) E. coli reads are named `ecoli_n2000_err<E>.csv`, since they are a fixed sample and not a coverage level. Their `coverage` column in `mapping.csv` is `NA`.
+- (Phase 1) When an exact matcher finds several hits, the read is mapped to the lowest position.
+- (Phase 1) Added `src/genomelens/evaluation/plots.py` (not in Section 5) so the benchmark script stays thin. `run_mapping_benchmarks.py --plots-only` redraws the figures from the CSV.
+- (Phase 1) `smith_waterman` also returns the full matrix and the traceback path, for the Phase 3 alignment page. Traceback tie order: diagonal, up, left.
+- (Phase 1) Seed-and-extend mapped start = window start + genome-side alignment start - read-side alignment start, so a locally clipped read start does not shift the answer. Its op count is index lookups + DP cells.
+- (Phase 1) KMP comparison counts include building the prefix function.
+
+### Known issues
+- E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 3 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug.
+- Wall-clock times in `mapping.csv` are noisy (pure Python on a laptop, other programs running). Use `total_ops` for comparisons between methods.
+
+### Ideas for later (not part of the MVP)
+- Reverse-complement handling and indel errors.
+- Real SRA reads.
+- Tip and bubble removal in the de Bruijn graph.
+- Animated Smith-Waterman table filling.
