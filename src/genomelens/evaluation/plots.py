@@ -6,6 +6,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyArrowPatch
 import pandas as pd
 
 METHOD_LABELS = {"naive": "Naive", "kmp": "KMP", "seed_extend": "Seed-and-extend"}
@@ -213,3 +214,107 @@ def plot_effect_of_errors(df: pd.DataFrame, out: Path) -> None:
     fig.tight_layout()
     fig.savefig(out, dpi=150)
     plt.close(fig)
+
+
+def plot_mapping_track(genome_length: int, true_starts: list[int], mapped: list[int | None],
+                       tolerance: int = 5):
+    """The genome as a line, correct mapped starts as ticks above it, wrong or unmapped below it."""
+    correct = [m for m, t in zip(mapped, true_starts) if m is not None and abs(m - t) <= tolerance]
+    wrong = [t for m, t in zip(mapped, true_starts) if m is None or abs(m - t) > tolerance]
+    fig, ax = plt.subplots(figsize=(10, 2.2))
+    ax.plot([0, genome_length], [0, 0], color="#999999", lw=3, solid_capstyle="round")
+    ax.scatter(correct, [0.35] * len(correct), marker="|", s=250, color=SERIES[0],
+               label=f"Mapped correctly ({len(correct)})")
+    ax.scatter(wrong, [-0.35] * len(wrong), marker="|", s=250, color=SERIES[1],
+               label=f"Wrong or unmapped, at true start ({len(wrong)})")
+    ax.set_ylim(-0.8, 0.8)
+    ax.set_xlim(-genome_length * 0.01, genome_length * 1.01)
+    ax.set_yticks([])
+    ax.set_xlabel("Genome position (bp)", color=TEXT_SECONDARY)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(colors=TEXT_SECONDARY)
+    ax.legend(fontsize=8, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.35), ncol=2)
+    fig.tight_layout()
+    return fig
+
+
+def compacted_graph(unitigs: list[str], k: int) -> tuple[list[str], list[tuple[str, str, str]]]:
+    """Nodes and edges of the compacted de Bruijn graph: each unitig is one edge between its end (k-1)-mers."""
+    edges = [(u[: k - 1], u[-(k - 1):], u) for u in unitigs]
+    nodes = list(dict.fromkeys(n for e in edges for n in e[:2]))
+    return nodes, edges
+
+
+def plot_compacted_graph(unitigs: list[str], k: int, reference: str):
+    """Draw the compacted de Bruijn graph.
+
+    Nodes found in the reference are placed left to right in genome order; other
+    nodes (from errors) sit just above or below their neighbour. Edges whose
+    sequence follows the reference are blue, others (error paths) are orange and curved.
+    """
+    nodes, edges = compacted_graph(unitigs, k)
+    first_pos: dict[str, int] = {}
+    for i in range(len(reference) - k + 2):
+        first_pos.setdefault(reference[i : i + k - 1], i)
+    placed = sorted((n for n in nodes if n in first_pos), key=first_pos.get)
+    placed_pos = [first_pos[n] for n in placed]
+    xy = {n: (float(rank), 0.0) for rank, n in enumerate(placed)}
+
+    def rank_of(pos: int) -> float:
+        """Fractional rank of a reference position among the placed nodes (binary search)."""
+        lo, hi = 0, len(placed_pos)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if placed_pos[mid] < pos:
+                lo = mid + 1
+            else:
+                hi = mid
+        return lo - 0.5
+
+    flip = 1
+    for u, v, seq in edges:
+        if u in xy and v in xy:
+            continue
+        # anchor: the first (k-1)-mer of this path that is in the reference
+        anchor = next((first_pos[seq[i : i + k - 1]] for i in range(len(seq) - k + 2)
+                       if seq[i : i + k - 1] in first_pos), None)
+        base = rank_of(anchor) if anchor is not None else -1.0
+        for n, dx in ((u, -0.3), (v, 0.3)):
+            if n not in xy:
+                x = xy[v if n == u else u][0] + dx if (v if n == u else u) in xy else base + dx
+                xy[n] = (x, 0.6 * flip)
+        flip = -flip
+
+    fig, ax = plt.subplots(figsize=(11, 3.6))
+    label = len(edges) <= 40
+    bend = 1
+    for u, v, seq in edges:
+        true_path = len(seq) <= k - 1 or seq[1:k] in first_pos
+        color = SERIES[0] if true_path else SERIES[1]
+        if u == v:
+            ax.scatter(*xy[u], s=400, facecolors="none", edgecolors=color, lw=1.5)
+            continue
+        rad = 0.0 if true_path else 0.35 * bend
+        if not true_path:
+            bend = -bend
+        ax.add_patch(FancyArrowPatch(xy[u], xy[v], arrowstyle="-|>", mutation_scale=10, lw=1.5,
+                                     color=color, connectionstyle=f"arc3,rad={rad}",
+                                     shrinkA=5, shrinkB=5))
+        if label:
+            mx, my = (xy[u][0] + xy[v][0]) / 2, (xy[u][1] + xy[v][1]) / 2
+            ax.text(mx, my + 0.08, f"{len(seq)}", fontsize=7, ha="center", color=TEXT_SECONDARY)
+    xs = [p[0] for p in xy.values()]
+    ys = [p[1] for p in xy.values()]
+    ax.scatter(xs, ys, s=25, color="#191919", zorder=3)
+    ax.set_xlim(min(xs) - 0.8, max(xs) + 0.8)
+    ax.set_ylim(-1.1, 1.1)
+    ax.axis("off")
+    key = [plt.Line2D([], [], color=SERIES[0], lw=2, label="Path that matches the reference"),
+           plt.Line2D([], [], color=SERIES[1], lw=2, label="Path from read errors")]
+    ax.legend(handles=key, fontsize=8, frameon=False, loc="upper left")
+    ax.set_title(f"Compacted de Bruijn graph: {len(nodes)} nodes, {len(edges)} edges "
+                 f"(each edge is a non-branching path{', labelled with its length' if label else ''})",
+                 fontsize=9)
+    fig.tight_layout()
+    return fig
