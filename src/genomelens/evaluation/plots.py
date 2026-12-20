@@ -318,3 +318,173 @@ def plot_compacted_graph(unitigs: list[str], k: int, reference: str):
                  fontsize=9)
     fig.tight_layout()
     return fig
+
+
+# ---------------- Version 2 figures ----------------
+
+GENOME_ORDER = ["phix174", "sarscov2", "lambda", "ecoli"]
+OUTCOME_COLORS = {"correct": SERIES[0], "ambiguous": SERIES[3], "wrong": "#ec4647", "unmapped": "#999999"}
+V2_METHODS = {"kmp": ("KMP (exact)", SERIES[1], "--"),
+              "seed_extend": ("Seed-and-extend, full DP", SERIES[0], "-"),
+              "seed_extend_banded": ("Seed-and-extend, banded DP (w = 10)", SERIES[2], ":")}
+
+
+def plot_outcome_split(df: pd.DataFrame, out: Path) -> None:
+    """Stacked correct / ambiguous / wrong / unmapped for seed-and-extend, per genome and error rate.
+
+    Top panel: the whole 0-100%. Bottom panel: only the reads that were not correct,
+    because they are too thin to see at full scale.
+    """
+    d = df[(df["method"] == "seed_extend") & (df["indel_rate"] == 0)]
+    d = d.assign(order=d["genome"].map(GENOME_ORDER.index)).sort_values(["order", "error_rate"])
+    labels = [f"{g}\n{e * 100:g}%" for g, e in zip(d["genome"], d["error_rate"])]
+    xs = list(range(len(d)))
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 6.5), sharex=True)
+    for ax, outcomes in ((ax1, ["correct", "ambiguous", "wrong", "unmapped"]),
+                         (ax2, ["ambiguous", "wrong", "unmapped"])):
+        bottom = [0.0] * len(d)
+        for o in outcomes:
+            vals = list(d[o] * 100)
+            ax.bar(xs, vals, 0.75, bottom=bottom, color=OUTCOME_COLORS[o], edgecolor="white",
+                   linewidth=1.5, label=o.capitalize())
+            bottom = [b + v for b, v in zip(bottom, vals)]
+        _style_axes(ax)
+        ax.grid(False, axis="x")
+    ax1.set_ylabel("Reads (%)", color=TEXT_SECONDARY)
+    ax2.set_ylabel("Reads not correct (%)", color=TEXT_SECONDARY)
+    ax2.set_xticks(xs)
+    ax2.set_xticklabels(labels, fontsize=8)
+    ax2.set_xlabel("Genome and substitution error rate", color=TEXT_SECONDARY)
+    handles, names = ax1.get_legend_handles_labels()
+    ax2.legend(handles, names, fontsize=8, frameon=False, ncol=4, loc="upper left")
+    fig.suptitle("Repeat-aware seed-and-extend: correct, ambiguous, wrong and unmapped reads")
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+def plot_banded_vs_full(df: pd.DataFrame, out: Path) -> None:
+    """Full vs banded Smith-Waterman inside seed-and-extend: cells per read, time per read, accuracy."""
+    d = df[df["method"].isin(["seed_extend", "seed_extend_banded"])].copy()
+    d["ops_per_read"] = d["total_ops"] / d["n_reads"]
+    d["ms_per_read"] = 1000 * d["seconds"] / d["n_reads"]
+    d["condition"] = [f"{g}\n{e * 100:g}% sub" + (f"\n+{i * 100:g}% id" if i > 0 else "")
+                      for g, e, i in zip(d["genome"], d["error_rate"], d["indel_rate"])]
+    d = d.assign(order=d["genome"].map(GENOME_ORDER.index)).sort_values(["order", "indel_rate", "error_rate"])
+    full = d[d["method"] == "seed_extend"].set_index("condition")
+    band = d[d["method"] == "seed_extend_banded"].set_index("condition")
+    conds = [c for c in full.index if c in band.index]
+    fig, axes = plt.subplots(3, 1, figsize=(14, 9.5), sharex=True)
+    _grouped_bars(axes[0], conds, {"Full DP": [full.loc[c, "ops_per_read"] for c in conds],
+                                   "Banded DP (w = 10)": [band.loc[c, "ops_per_read"] for c in conds]})
+    axes[0].set_ylabel("Operations per read", color=TEXT_SECONDARY)
+    _grouped_bars(axes[1], conds, {"Full DP": [full.loc[c, "ms_per_read"] for c in conds],
+                                   "Banded DP (w = 10)": [band.loc[c, "ms_per_read"] for c in conds]})
+    axes[1].set_ylabel("Time per read (ms)", color=TEXT_SECONDARY)
+    _grouped_bars(axes[2], conds, {"Full DP": [100 * full.loc[c, "accuracy"] for c in conds],
+                                   "Banded DP (w = 10)": [100 * band.loc[c, "accuracy"] for c in conds]})
+    lo = min(100 * min(full["accuracy"].min(), band["accuracy"].min()), 95)
+    axes[2].set_ylim(lo - 1, 100.5)
+    axes[2].set_ylabel(f"Accuracy (%, axis starts at {lo - 1:g})", color=TEXT_SECONDARY)
+    axes[2].tick_params(axis="x", labelsize=7)
+    axes[2].set_xlabel("Genome and error rates (id = indel rate)", color=TEXT_SECONDARY)
+    fig.suptitle("Banded vs full Smith-Waterman in seed-and-extend")
+    handles, names = axes[0].get_legend_handles_labels()
+    fig.legend(handles, names, fontsize=9, frameon=False, ncol=2, loc="upper center", bbox_to_anchor=(0.5, 0.955))
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+def plot_accuracy_vs_indels(df: pd.DataFrame, out: Path) -> None:
+    """Accuracy vs indel rate (1% substitutions throughout): exact KMP vs full and banded seed-and-extend."""
+    d = df[(df["error_rate"] == 0.01) & df["method"].isin(V2_METHODS) & (df["genome"] != "ecoli")]
+    genomes = [g for g in GENOME_ORDER if g in set(d["genome"])]
+    fig, axes = plt.subplots(1, len(genomes), figsize=(4 * len(genomes), 4), sharey=True)
+    for ax, g in zip(axes, genomes):
+        for method, (label, color, ls) in V2_METHODS.items():
+            m = d[(d["genome"] == g) & (d["method"] == method)].sort_values("indel_rate")
+            ax.plot(m["indel_rate"] * 100, m["accuracy"] * 100, ls=ls, lw=2, marker="o", ms=8,
+                    color=color, label=label)
+        ax.set_title(g, fontsize=10)
+        ax.set_xlabel("Indel rate (%), plus 1% substitutions", color=TEXT_SECONDARY)
+        ax.set_xticks([0, 0.5, 1])
+        ax.set_ylim(-5, 105)
+        _style_axes(ax)
+    axes[0].set_ylabel("Reads mapped within ±5 bp (%)", color=TEXT_SECONDARY)
+    axes[0].legend(fontsize=8, frameon=False, loc="center left")
+    fig.suptitle("Insertions and deletions: exact matching fails, the DP's gap moves absorb them")
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+SCS_KINDS = {"phix": ("phiX174 windows", SERIES[0]), "repeats": ("Random genome + planted repeats", SERIES[1])}
+
+
+def plot_scs_runtime(df: pd.DataFrame, out: Path) -> None:
+    """Exact SCS (Held-Karp DP) time vs number of reads R, log scale, against greedy."""
+    fig, ax = plt.subplots(figsize=(8, 4.8))
+    for kind, (label, color) in SCS_KINDS.items():
+        d = df[df["kind"] == kind]
+        if d.empty:
+            continue
+        g = d.groupby("R")
+        med, lo, hi = g["exact_seconds"].median(), g["exact_seconds"].min(), g["exact_seconds"].max()
+        ax.errorbar(med.index, med, yerr=[med - lo, hi - med], color=color, lw=2, marker="o", ms=7,
+                    capsize=3, label=f"Exact DP, {label}")
+        gm = g["greedy_seconds"].median()
+        ax.plot(gm.index, gm, color=color, lw=2, ls="--", marker="s", ms=6, label=f"Greedy, {label}")
+    phix = df[df["kind"] == "phix"].groupby("R")["exact_seconds"].median()
+    if len(phix):
+        r0 = phix.index[len(phix) // 2]
+        ref = [phix[r0] * (2 ** r * r * r) / (2 ** r0 * r0 * r0) for r in phix.index]
+        ax.plot(phix.index, ref, color="#999999", lw=1.5, ls=":", label="2^R · R² (scaled)")
+    ax.set_yscale("log")
+    ax.set_xlabel("Reads R", color=TEXT_SECONDARY)
+    ax.set_ylabel("Time per instance (s, log scale)", color=TEXT_SECONDARY)
+    ax.set_title("Exact shortest common superstring grows as 2^R; greedy stays tiny", fontsize=11)
+    _style_axes(ax)
+    ax.legend(fontsize=8, frameon=False, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+def plot_scs_ratio(df: pd.DataFrame, out: Path) -> None:
+    """Greedy length / optimal length: distribution per R for real-like inputs, and the adversarial family."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.6), gridspec_kw={"width_ratios": [3, 2]})
+    offsets = {"phix": -0.25, "repeats": 0.25}
+    for kind, (label, color) in SCS_KINDS.items():
+        d = df[df["kind"] == kind]
+        if d.empty:
+            continue
+        for r, grp in d.groupby("R"):
+            xs = [r + offsets[kind] + ((i % 7) - 3) * 0.04 for i in range(len(grp))]
+            ax1.scatter(xs, grp["ratio"], s=16, color=color, alpha=0.6, edgecolors="none")
+        mean = d.groupby("R")["ratio"].mean()
+        ax1.plot(mean.index + offsets[kind], mean, color=color, lw=2, marker="D", ms=6, label=f"{label} (mean)")
+    ax1.axhline(1.0, color="#999999", lw=1, ls=":")
+    ph = df[df["kind"] == "phix"]
+    if len(ph):
+        ax1.text(0.02, 0.80, f"phiX174: greedy optimal in {int((ph['ratio'] == 1).sum())} of {len(ph)} instances",
+                 transform=ax1.transAxes, ha="left", fontsize=8, color=TEXT_SECONDARY)
+    ax1.set_xticks(sorted(df[df["kind"] != "adversarial"]["R"].unique()))
+    ax1.set_xlabel("Reads R", color=TEXT_SECONDARY)
+    ax1.set_ylabel("Greedy length / optimal length", color=TEXT_SECONDARY)
+    ax1.set_title("Real-like inputs (each dot is one instance)", fontsize=10)
+    _style_axes(ax1)
+    ax1.legend(fontsize=8, frameon=False, loc="upper left")
+
+    adv = df[df["kind"] == "adversarial"].sort_values("k")
+    ax2.plot(adv["k"], adv["ratio"], color=SERIES[2], lw=2, marker="o", ms=8, label="Greedy / optimal")
+    ax2.axhline(2.0, color="#999999", lw=1.5, ls="--", label="Limit 2")
+    ax2.set_ylim(0.9, 2.1)
+    ax2.set_xlabel("k in c(ab)^k, (ba)^k, (ab)^k c", color=TEXT_SECONDARY)
+    ax2.set_title("Adversarial family: greedy approaches 2x the optimum", fontsize=10)
+    _style_axes(ax2)
+    ax2.legend(fontsize=8, frameon=False, loc="lower right")
+    fig.suptitle("How far is greedy from the shortest superstring?")
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)

@@ -4,6 +4,7 @@ Only feasible for a handful of reads: the running time grows as 2^R, which is th
 practical face of SCS being NP-hard.
 """
 
+from array import array
 from dataclasses import dataclass
 
 from genomelens.mapping.kmp import kmp_search, prefix_function
@@ -71,8 +72,9 @@ def exact_scs(reads: list[str]) -> SCSResult:
         return SCSResult("", 0, 0)
     ov = [[overlap(a, b) if i != j else 0 for j, b in enumerate(reads)] for i, a in enumerate(reads)]
     size = 1 << r
-    dp = [-1] * (size * r)  # dp[mask * r + last]
-    parent = [-1] * (size * r)
+    # flat tables indexed mask * r + last; array('i') keeps 4 bytes per entry
+    dp = array("i", [-1]) * (size * r)
+    parent = array("i", [-1]) * (size * r)
     for i in range(r):
         dp[(1 << i) * r + i] = 0
     states = 0
