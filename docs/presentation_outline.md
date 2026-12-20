@@ -1,6 +1,6 @@
 # GenomeLens: presentation outline
 
-14 slides: 1 to 10 cover Version 1, 11 to 13 the Version 2 improvements, 14 wraps up. Numbers come from `docs/report_notes.md`. "Demo" means a page of the Streamlit app (`streamlit run app/streamlit_app.py`).
+14 slides: 1 to 10 cover Version 1, 11 to 13 the Version 2 improvements, 14 wraps up. Numbers come from `docs/report_notes.md`. "Show" is a figure or report table for the slide; "Dashboard" is the page or demo preset to open in the app (`streamlit run app/streamlit_app.py`, presets in the sidebar). `docs/demo_script.md` has the full walkthrough.
 
 ---
 
@@ -15,7 +15,6 @@
 - A genome is a string over A, C, G, T: 5,386 to 4.6 million letters in our data
 - Sequencers give short reads (100 letters) with a few wrong letters
 - Two jobs: **mapping** (reference known, find each read's place) and **assembly** (no reference, rebuild the genome)
-- Show: demo, "How it works" page
 - Dashboard: Start here, then DNA and reads
 
 ### 3. Data and method
@@ -43,7 +42,7 @@
 - k-mer index (hash table of every 12-mer), seeds vote on a position
 - Smith-Waterman checks the best spot and absorbs errors
 - 99.77% or more of reads correct up to 5% errors on the small genomes, none wrong; about 12,000 ops per read whatever the genome size, even E. coli
-- Show: `mapping_ops_vs_genome_size.png`, then demo "Alignment" page with ACGT vs AGT (score 5, `A-GT`)
+- Show: `mapping_ops_vs_genome_size.png`
 - Dashboard: preset "One typo breaks exact search" (seeds, votes, Smith-Waterman table; sandbox ACGT vs AGT at the bottom)
 
 ### 7. Assembly is NP-hard
@@ -57,8 +56,7 @@
 - Nodes are (k-1)-mers, edges are k-mers; the genome is an Eulerian path, found in linear time
 - Error-free 30x: one sequence for every genome (SARS-CoV-2 29,888 of 29,903 bp)
 - Repeats still bite: at k = 21 a repeated 20-mer makes a loop (29,866 nodes, 29,866 edges)
-- Show: demo "Assembly" page, phiX174, de Bruijn, 30x, 0% then 1% errors (compacted graph)
-- Dashboard: Rebuilding a genome (de Bruijn build and Hierholzer walk; tandem repeat preset in the page)
+- Dashboard: Rebuilding a genome (de Bruijn build and Hierholzer walk; tandem repeat preset in the page), then Assembly lab with phiX174 at 30x, 0% then 1% typos (open the compacted graph)
 
 ### 9. Errors and the k-mer filter
 - 1% errors break both assemblers: greedy N50 about 155, de Bruijn 165 to 448
@@ -85,7 +83,7 @@
 - Banded Smith-Waterman fills only cells within w = 10 of the seed's diagonal: O(m·w) instead of O(m²)
 - 2,108 instead of 12,008 cells per read (5.7 times fewer), 2.7 to 4.2 times faster, same outcome split in all 22 conditions
 - With 1% substitutions plus 1% indels, KMP gets 9 to 15% of reads correct, seed-and-extend 100% (gaps absorb indels)
-- Show: `mapping_banded_vs_full.png`, `mapping_accuracy_vs_indels.png`, demo "Mapping" page with 1% indels and banded on
+- Show: `mapping_banded_vs_full.png`, `mapping_accuracy_vs_indels.png`
 - Dashboard: preset "The banded table", then Mapping lab with 1% indels and banded on
 
 ### 13. Repeats: say "ambiguous" instead of guessing
@@ -101,5 +99,4 @@
 - NP-hardness is real: exact SCS stops at about 20 reads, greedy is fast and usually optimal but up to about 2 times off
 - Repeats are the core difficulty for both jobs: 36 of 2,000 E. coli reads can't be placed for sure, and we now say so
 - Limits: simulated reads, forward strand only, uniform indel rates, pure Python speed
-- Show: demo "Benchmarks" page
 - Dashboard: Results (key findings)

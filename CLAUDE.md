@@ -340,7 +340,7 @@ Goal: replace the Version 1 demo app with a dashboard a beginner can follow on t
 - [x] Phase 5: Dashboard redesign for beginners
 
 **Confirmed project facts** (fill in when the user provides them)
-- Group members: not confirmed
+- Group members: Ali Safdar Saeed, M. Hamid Sarfraz, Saqib Mehmood
 - Deadline: not confirmed
 - Official requirements: not seen
 
@@ -397,7 +397,8 @@ _Add one at the end of each phase, newest at the bottom._
 - Built: `app/streamlit_app.py` (rewritten: navigation, sidebar, presets), 11 pages in `app/views/` (`p0_start`, `p1_dna_basics`, `p2_exact_search`, `p3_seed_extend`, `p4_mapping_lab`, `p5_assembly_story`, `p6_assembly_lab`, `p7_np_hard`, `p8_results`, `p9_glossary`, `p10_about`), shared parts in `app/components/` (`style`, `nav`, `stepper`, `dna`, `charts`, `graphs`, `render_exact`, `render_align`, `findings`, `presets`, `glossary`, `data`), tracers in `src/genomelens/tracers/` (`exact_search`, `smith_waterman`, `seeds`, `greedy`, `debruijn`), `.streamlit/config.toml`, tests `test_tracers.py`, `test_app_numbers.py` and a rewritten `test_app.py`, `docs/demo_script.md`, `docs/screenshots/` (3), README "Dashboard" section, a dashboard line on every slide of the presentation outline. 8 commits on `phase-5-dashboard`.
 - Tests: 128, all passing. The 66 non-app tests from Version 2 are untouched; the 7 Version 1 app tests were replaced by dashboard tests (every page loads, widgets, steppers, all 6 presets); the tracer tests check each tracer against the real function on 100 to 1,200 random inputs plus hand cases; `test_app_numbers.py` checks the app's headline numbers against the raw CSVs.
 - Checks: no file in `mapping/`, `assembly/`, `simulate.py`, `evaluation/metrics.py` or `results/` changed (`git diff master` is empty for them). In the browser every page opened with no exception, in 0.5 to 2.2 s; the slowest live interaction (all three mappers on 200 SARS-CoV-2 reads) takes about 2.4 s the first time and is cached after. Live numbers match the CSVs (for example phiX174 30x 1%: greedy 574 contigs, N50 160; de Bruijn 83, N50 168).
-- Skipped: nothing from the plan. The About page has a placeholder for team member names.
+- Skipped: nothing from the plan.
+- Follow-up: team names added to the About page; the presentation outline's "Show" lines no longer point at the removed Version 1 pages.
 
 <!--
 Template:
@@ -471,7 +472,6 @@ Template:
 - (Phase 4) The mapping benchmark takes 6 to 8 minutes in total and the exact SCS benchmark 40 to 50 minutes (after the cleanup's larger repeats grid). The slowest single SCS instance took 95 s on the fresh-clone run. Every single run stays under about 2 minutes; the longest exact SCS instance took 74.5 s.
 - (Phase 4, fixed in the cleanup) The planted-repeats SCS kind had only 1 instance at R = 10 and none below; its genome is now long enough for 3 copies at every R.
 
-- (Phase 5) The About page shows a placeholder instead of the team members' names.
 - (Phase 5) `pytest` now takes about 1.5 minutes, most of it the dashboard tests that run the whole app (presets).
 
 ### Ideas for later (not built yet)

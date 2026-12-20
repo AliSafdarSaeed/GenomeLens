@@ -62,6 +62,6 @@ st.code(
 st.caption("Run the last command from the repository folder, so the theme in .streamlit/config.toml is used.")
 
 st.subheader("Team")
-st.warning("TEAM MEMBERS: names to be added.", icon=":material/edit:")
+st.markdown("- Ali Safdar Saeed\n- M. Hamid Sarfraz\n- Saqib Mehmood")
 
 nav.prev_next(__file__)
