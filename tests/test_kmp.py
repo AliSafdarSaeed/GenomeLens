@@ -29,3 +29,10 @@ def test_linear_comparisons():
     text, pattern = "A" * 1000, "A" * 9 + "C"
     _, comps = kmp_search(text, pattern)
     assert comps <= 2 * len(text) + 2 * len(pattern)
+
+
+def test_worst_case_input_stays_linear():
+    n, m = 500, 20
+    positions, comps = kmp_search("A" * n, "A" * (m - 1) + "C")
+    assert positions == []
+    assert comps <= 2 * n + 2 * m

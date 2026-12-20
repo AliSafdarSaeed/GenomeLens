@@ -21,3 +21,9 @@ def test_comparison_count_worst_case():
     # every shift compares all m characters: (n - m + 1) * m
     _, comps = naive_search("A" * 10, "AAA")
     assert comps == 8 * 3
+
+
+def test_worst_case_is_n_times_m():
+    n, m = 500, 20
+    _, comps = naive_search("A" * n, "A" * (m - 1) + "C")
+    assert comps == (n - m + 1) * m

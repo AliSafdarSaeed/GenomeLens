@@ -65,3 +65,51 @@ def plot_accuracy_vs_error_rate(df: pd.DataFrame, out: Path) -> None:
     fig.tight_layout()
     fig.savefig(out, dpi=150)
     plt.close(fig)
+
+
+# Validated default categorical slots (dataviz reference palette), used in fixed order
+SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+TEXT_SECONDARY = "#666666"
+
+
+def _style_axes(ax) -> None:
+    ax.grid(True, which="major", color="#e5e5e5", lw=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color("#999999")
+    ax.tick_params(colors=TEXT_SECONDARY)
+
+
+def plot_worst_case(df: pd.DataFrame, out: Path) -> None:
+    """Comparisons vs genome length on the worst-case input, naive solid and KMP dashed."""
+    fig, ax = plt.subplots(figsize=(7.5, 4.8))
+    read_lengths = sorted(df["read_length"].unique())
+    for color, m in zip(SERIES, read_lengths):
+        for method, ls in (("naive", "-"), ("kmp", "--")):
+            d = df[(df["read_length"] == m) & (df["method"] == method)].sort_values("genome_length")
+            ax.plot(d["genome_length"], d["comparisons"], ls=ls, lw=2, marker="o", ms=5,
+                    color=color)
+        last = df[(df["read_length"] == m) & (df["method"] == "naive")].sort_values("genome_length").iloc[-1]
+        ax.annotate(f"naive, m = {m}", (last["genome_length"], last["comparisons"]),
+                    textcoords="offset points", xytext=(6, 0), va="center", fontsize=8,
+                    color=TEXT_SECONDARY)
+    kmp_last = df[df["method"] == "kmp"].sort_values("genome_length").iloc[-1]
+    ax.annotate("KMP, every m (about 2n)", (kmp_last["genome_length"], kmp_last["comparisons"]),
+                textcoords="offset points", xytext=(6, -10), va="center", fontsize=8,
+                color=TEXT_SECONDARY)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(right=df["genome_length"].max() * 4)
+    ax.set_xlabel("Genome length n (log scale)", color=TEXT_SECONDARY)
+    ax.set_ylabel("Character comparisons (log scale)", color=TEXT_SECONDARY)
+    ax.set_title("Worst case: genome A...A, read A...AC\nnaive grows as n·m, KMP stays linear in n",
+                 fontsize=11)
+    _style_axes(ax)
+    key = [plt.Line2D([], [], color=TEXT_SECONDARY, lw=2, ls="-", label="Naive"),
+           plt.Line2D([], [], color=TEXT_SECONDARY, lw=2, ls="--", label="KMP")]
+    ax.legend(handles=key, fontsize=9, frameon=False, loc="upper left", handlelength=3)
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
