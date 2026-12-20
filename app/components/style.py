@@ -44,6 +44,12 @@ _DNA_CSS = "".join(
     f".gl-dna .{b}{{background:{bg};color:{fg};}}" for b, (bg, fg) in DNA_COLORS.items()
 )
 
+_COV_CSS = "".join(
+    f".gl-dna span.cov{i}{{background: rgba(67,56,202,{0.08 + 0.09 * i:.2f}); color: {'white' if i >= 6 else '#1F2937'};"
+    f"}}"
+    for i in range(1, 10)
+)
+
 CSS = f"""
 [data-testid="stAppDeployButton"] {{display: none;}}
 .block-container {{padding-top: 2.2rem; max-width: 1250px;}}
@@ -56,17 +62,27 @@ CSS = f"""
     border-radius: 10px; padding: 0.8rem 1rem;}}
 .gl-dna {{font-family: ui-monospace, Consolas, "Courier New", monospace; font-size: 1rem;
     line-height: 1.9; white-space: nowrap; overflow-x: auto;}}
-.gl-dna span.b {{display: inline-block; width: 1.25em; text-align: center; border-radius: 3px;
+.gl-dna span.b {{display: inline-block; width: 1.25rem; text-align: center; border-radius: 3px;
     margin: 0 1px; font-weight: 600;}}
-.gl-dna span.gap {{display: inline-block; width: 1.25em; margin: 0 1px; text-align: center; color: #9AA0A6;}}
+.gl-dna span.gap {{display: inline-block; width: 1.25rem; margin: 0 1px; text-align: center; color: #9AA0A6;}}
 .gl-dna span.dim {{opacity: 0.35;}}
 .gl-dna span.err {{background: #FDE2E2 !important; color: #9B1C1C !important;
     outline: 2px solid {ERROR_RED}; outline-offset: -2px;}}
 .gl-dna span.ok {{outline: 2px solid #2E9D5B; outline-offset: -2px;}}
 .gl-dna span.bad {{outline: 2px solid {ERROR_RED}; outline-offset: -2px;}}
 .gl-dna span.focus {{outline: 3px solid {ACCENT}; outline-offset: -2px;}}
-.gl-dna .lbl {{display: inline-block; min-width: 7.5em; color: #6B7280; font-family: sans-serif;
-    font-size: 0.85rem;}}
+.gl-dna .lbl {{display: inline-block; width: 4.4rem; color: #6B7280; font-family: sans-serif;
+    font-size: 0.8rem;}}
+.gl-dna span.ins {{display: inline-block; width: 4px; height: 1.35em; background: {ERROR_RED};
+    margin: 0 -3px 0 -1px; vertical-align: middle; border-radius: 2px; position: relative; z-index: 2;}}
+.gl-dna span.tick {{position: relative;}}
+.gl-dna span.tick::after {{content: attr(data-n); position: absolute; left: 0; bottom: -0.1em;
+    font-size: 0.68rem; color: #6B7280; font-family: sans-serif;}}
+.gl-dna.compact {{font-size: 0.62rem; line-height: 1.7;}}
+.gl-dna.compact span.b, .gl-dna.compact span.gap {{width: 0.6rem; margin: 0; border-radius: 0;}}
+.gl-dna.compact span.ins {{margin: 0 -2px 0 -2px; width: 4px;}}
+.gl-dna span.cov0 {{color: #C0C4CC;}}
+{_COV_CSS}
 {_DNA_CSS}
 table.gl-grid {{border-collapse: collapse; font-family: ui-monospace, Consolas, monospace;
     font-size: 0.85rem; margin: 0.3rem 0;}}
@@ -87,7 +103,7 @@ PRESENTATION_CSS = """
 .stMarkdown p, .stMarkdown li, .gl-summary {font-size: 1.3rem !important;}
 h1 {font-size: 3rem !important;}
 [data-testid="stMetricValue"] {font-size: 2.6rem !important;}
-.gl-dna {font-size: 1.25rem;}
+.gl-dna:not(.compact) {font-size: 1.2rem;}
 table.gl-grid {font-size: 1.05rem;}
 """
 

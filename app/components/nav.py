@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import streamlit as st
 
@@ -18,11 +19,14 @@ class PageSpec:
 
 
 PAGES = [
-    PageSpec("views/legacy_how_it_works.py", "How it works", "Start", "start", ":material/home:"),
+    PageSpec("views/p0_start.py", "Start here", "Start", "start", ":material/home:"),
+    PageSpec("views/p1_dna_basics.py", "DNA and reads", "Start", "dna-and-reads", ":material/genetics:"),
     PageSpec("views/legacy_mapping.py", "Mapping", "Finding reads", "mapping", ":material/search:"),
     PageSpec("views/legacy_alignment.py", "Alignment", "Finding reads", "alignment", ":material/grid_on:"),
     PageSpec("views/legacy_assembly.py", "Assembly", "Rebuilding genomes", "assembly", ":material/extension:"),
     PageSpec("views/legacy_benchmarks.py", "Benchmarks", "Results", "results", ":material/bar_chart:"),
+    PageSpec("views/p9_glossary.py", "Glossary", "Reference", "glossary", ":material/menu_book:", on_path=False),
+    PageSpec("views/p10_about.py", "About", "Reference", "about", ":material/info:", on_path=False),
 ]
 
 SECTIONS = ["Start", "Finding reads", "Rebuilding genomes", "Results", "Reference"]
@@ -31,6 +35,10 @@ LEARNING_PATH = [p for p in PAGES if p.on_path]
 
 def spec(path: str) -> PageSpec:
     return next(p for p in PAGES if p.path == path)
+
+
+def first_of(section: str) -> PageSpec:
+    return next(p for p in PAGES if p.section == section)
 
 
 def progress(title: str) -> tuple[int, int] | None:
@@ -42,8 +50,9 @@ def progress(title: str) -> tuple[int, int] | None:
 
 
 def prev_next(path: str) -> None:
-    """Previous and Next links at the bottom of a page."""
-    i = next(i for i, p in enumerate(PAGES) if p.path == path)
+    """Previous and Next links at the bottom of a page. path may be the page's __file__."""
+    name = Path(path).name
+    i = next(i for i, p in enumerate(PAGES) if Path(p.path).name == name)
     st.divider()
     left, _, right = st.columns([2, 3, 2])
     if i > 0:

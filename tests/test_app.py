@@ -62,3 +62,28 @@ def test_presentation_mode_toggles():
     assert not at.exception, at.exception
     at.toggle(key="presentation").set_value(False).run()
     assert not at.exception, at.exception
+
+
+@needs_data
+def test_dna_page_widgets():
+    at = open_page("views/p1_dna_basics.py")
+    at.slider(key="dna_len").set_value(30).run()
+    at.slider(key="dna_indel").set_value(3).run()
+    at.button(key="dna_new").click().run()
+    at.slider(key="dna_guess").set_value(5).run()
+    at.button(key="dna_reveal").click().run()
+    assert not at.exception, at.exception
+
+
+@needs_data
+def test_start_page_buttons_switch_page():
+    at = open_page("views/p0_start.py")
+    at.button(key="go_mapping").click().run()
+    assert not at.exception, at.exception
+
+
+def test_glossary_search():
+    at = open_page("views/p9_glossary.py")
+    at.text_input(key="glossary_q").set_value("N50").run()
+    assert not at.exception, at.exception
+    assert any("N50" in m.value for m in at.markdown)
