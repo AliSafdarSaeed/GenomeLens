@@ -139,7 +139,7 @@ def _grouped_bars(ax, groups: list[str], series: dict[str, list[float]], log: bo
 def plot_greedy_vs_debruijn(df: pd.DataFrame, out: Path) -> None:
     """N50 and time for greedy vs de Bruijn (k = 31) on every setting where both ran."""
     greedy = df[df["method"] == "greedy"]
-    db = df[(df["method"] == "debruijn") & (df["k"] == 31)]
+    db = df[(df["method"] == "debruijn") & (df["k"] == 31) & (df["min_count"] == 2)]
     keys = ["genome", "coverage", "error_rate"]
     both = greedy.merge(db, on=keys, suffixes=("_g", "_d")).sort_values(keys)
     groups = [_setting_label(r) for _, r in both.iterrows()]
@@ -159,7 +159,8 @@ def plot_greedy_vs_debruijn(df: pd.DataFrame, out: Path) -> None:
 
 def plot_effect_of_k(df: pd.DataFrame, out: Path) -> None:
     """de Bruijn on SARS-CoV-2 30x: N50 and number of contigs as k changes, one line per error rate."""
-    d = df[(df["method"] == "debruijn") & (df["genome"] == "sarscov2") & (df["coverage"] == 30)]
+    d = df[(df["method"] == "debruijn") & (df["genome"] == "sarscov2") & (df["coverage"] == 30)
+           & (df["min_count"] == 2)]
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
     for color, err in zip(SERIES, sorted(d["error_rate"].unique())):
         e = d[d["error_rate"] == err].sort_values("k")
@@ -180,23 +181,35 @@ def plot_effect_of_k(df: pd.DataFrame, out: Path) -> None:
 
 
 def plot_effect_of_errors(df: pd.DataFrame, out: Path) -> None:
-    """N50 and number of contigs at 0% vs 1% read errors for each method, genome and coverage."""
-    d = df[(df["method"] == "greedy") | (df["k"] == 31)]
+    """N50 and number of contigs at 0% vs 1% read errors for each method, genome and coverage.
+
+    A third bar shows de Bruijn with a stricter k-mer filter (min count 3) where it was run.
+    """
+    base = df[(df["method"] == "greedy") | ((df["k"] == 31) & (df["min_count"] == 2))]
+    strict = df[(df["method"] == "debruijn") & (df["k"] == 31) & (df["min_count"] == 3)]
     keys = ["method", "genome", "coverage"]
-    clean = d[d["error_rate"] == 0.0].set_index(keys)
-    noisy = d[d["error_rate"] == 0.01].set_index(keys)
+    clean = base[base["error_rate"] == 0.0].set_index(keys)
+    noisy = base[base["error_rate"] == 0.01].set_index(keys)
+    strict = strict[strict["error_rate"] == 0.01].set_index(keys)
     order = sorted(clean.index.intersection(noisy.index),
                    key=lambda t: (t[0] != "greedy", ["phix174", "sarscov2", "lambda"].index(t[1]), t[2]))
     groups = [f"{'greedy' if m == 'greedy' else 'dB k31'}\n{g} {c}x" for m, g, c in order]
+    nan = float("nan")
+
+    def series(col: str) -> dict[str, list[float]]:
+        return {
+            "0% errors": [clean.loc[t, col] for t in order],
+            "1% errors": [noisy.loc[t, col] for t in order],
+            "1% errors, min count 3": [strict.loc[t, col] if t in strict.index else nan for t in order],
+        }
+
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 7), sharex=True)
-    _grouped_bars(ax1, groups, {"0% errors": [clean.loc[t, "n50"] for t in order],
-                                "1% errors": [noisy.loc[t, "n50"] for t in order]}, log=True)
+    _grouped_bars(ax1, groups, series("n50"), log=True)
     ax1.set_ylabel("N50 (bp, log scale)", color=TEXT_SECONDARY)
-    _grouped_bars(ax2, groups, {"0% errors": [clean.loc[t, "n_contigs"] for t in order],
-                                "1% errors": [noisy.loc[t, "n_contigs"] for t in order]}, log=True)
+    _grouped_bars(ax2, groups, series("n_contigs"), log=True)
     ax2.set_ylabel("Number of contigs (log scale)", color=TEXT_SECONDARY)
-    ax1.legend(fontsize=8, frameon=False)
-    fig.suptitle("Effect of 1% read errors on assembly")
+    ax1.legend(fontsize=8, frameon=False, ncol=3, loc="upper left")
+    fig.suptitle("Effect of 1% read errors on assembly (de Bruijn k-mer filter: min count 2, or 3 where shown)")
     fig.tight_layout()
     fig.savefig(out, dpi=150)
     plt.close(fig)
