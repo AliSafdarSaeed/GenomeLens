@@ -282,11 +282,11 @@ Goal: a working Streamlit demo and written material the user can turn into the d
 
 ## 9. Status
 
-**Current phase:** Phase 3
+**Current phase:** none. All three phases are done.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
-- [ ] Phase 3: Demo app and report material
+- [x] Phase 3: Demo app and report material
 
 **Confirmed project facts** (fill in when the user provides them)
 - Group members: not confirmed
@@ -316,6 +316,14 @@ _Add one at the end of each phase, newest at the bottom._
   - Effect of k (SARS-CoV-2 30x, 1% errors): N50 124 / 193 / 269 and 676 / 480 / 343 contigs for k = 21 / 31 / 41. Error-free, every k gives one sequence.
   - Genome fraction stays 98.6 to 100% everywhere, even for fragmented assemblies: errors break contiguity but the contigs still cover the genome.
 - Skipped: nothing. Greedy only on phiX174 10x/30x and SARS-CoV-2 10x, as specified.
+
+**Phase 3, 2026-12-20: Demo app and report material**
+- Built: `app/streamlit_app.py` (5 pages: How it works, Mapping, Alignment, Assembly, Benchmarks), `plot_mapping_track`, `compacted_graph` and `plot_compacted_graph` in `evaluation/plots.py`, `tests/test_app.py` (Streamlit AppTest, 7 tests), `docs/report_notes.md`, `docs/presentation_outline.md` (11 slides), full `README.md`. Extra experiment: `min_count` column and 3 new runs in `run_assembly_benchmarks.py`, third bar in `assembly_effect_of_errors.png`. 53 tests, all passing. 4 commits.
+- Min count 3 experiment (de Bruijn, k = 31, 30x, 1% errors): N50 168 -> 2,949 (phiX174, 83 -> 3 contigs), 193 -> 5,299 (SARS-CoV-2, 480 -> 11), 165 -> 7,831 (lambda, 841 -> 18); genome fraction 99.16 to 99.96%. So the 30x problem from Phase 2 is the fixed threshold, not de Bruijn itself.
+- Greedy overlap finding, measured for the report: phiX174 30x has 1,372 unique reads; all-pairs would be 150,480,960 offset checks, the prefix index did 28,237 (5,329 times fewer, 0.16 s). SARS-CoV-2 10x: 644,566,560 vs 21,604 (29,836 times fewer, 0.19 s).
+- E. coli repeat misses rechecked on all 22: they occur 2 times (3 reads), 3 (11), 4 (2), 5 (3), 7 (1) and 8 (2) in the genome.
+- Checks: fresh clone ran every README step in order (download, simulate, 3 benchmarks, pytest); app launched headless and answered its health check; every page loads in AppTest.
+- Skipped: nothing.
 
 <!--
 Template:
@@ -350,8 +358,14 @@ Template:
 - (Phase 2) Genome fraction uses the k-mer index with k = 15 (the largest Phase 1 allows) to keep random hits rare.
 - (Phase 2) New script `scripts/run_worst_case_benchmark.py` (not in Section 5). Both benchmark scripts take `--plots-only`. New figures use the validated default palette from the dataviz skill; the Phase 1 figures keep their colours.
 
+- (Phase 3) The app draws the **compacted** de Bruijn graph (each non-branching path is one edge, nodes placed in genome order, error paths in orange) instead of the raw graph, because the raw phiX174 graph always has over 5,000 nodes and the "under about 200 nodes" rule in Section 7 would never allow a drawing. Same 200-node limit applies to the compacted graph. Built from `compress_paths`, no networkx.
+- (Phase 3) `assembly.csv` has a `min_count` column (not in the Section 7 column list): 2 for the original de Bruijn runs, 3 for the new experiment, `NA` for greedy. The other assembly figures use min count 2 only.
+- (Phase 3) `tests/test_app.py` uses Streamlit's `AppTest` so "every page loads" is part of pytest.
+- (Phase 3) The live Mapping and Assembly pages use phiX174 and SARS-CoV-2 only; the Alignment page caps inputs at 30 letters. The Benchmarks page shows all 6 figures.
+- (Phase 3) Corrections to earlier notes: the E. coli misses occur 2 to 8 times (not 3 to 8; Phase 1 had checked only 6 of the 22), and E. coli accuracy at 5% errors is 97.05% (0.9705 in `mapping.csv`; the Phase 1 log rounds it to 97.1%).
+
 ### Known issues
-- E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 3 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug.
+- E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 2 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug.
 - Wall-clock times in `mapping.csv` are noisy (pure Python on a laptop, other programs running). Use `total_ops` for comparisons between methods.
 
 - de Bruijn with 1% errors gives N50 of only 165 to 448, and is worse at 30x than at 10x (see Phase 2 log). The fixed count-of-2 filter lets repeated errors through at high coverage; bubble removal is out of scope.
@@ -362,5 +376,5 @@ Template:
 - Real SRA reads.
 - Tip and bubble removal in the de Bruijn graph.
 - Animated Smith-Waterman table filling.
-- A coverage-aware k-mer filter (for example a minimum count that scales with coverage), which should fix de Bruijn being worse at 30x than at 10x with errors.
+- A coverage-aware k-mer filter (for example a minimum count that scales with coverage). Phase 3 showed min count 3 at 30x raises N50 18 to 47 times; choosing the threshold from coverage automatically is the next step.
 - A minimum contig length (for example 200 bp) when reporting stats, as real assemblers do.
