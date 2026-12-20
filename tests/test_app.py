@@ -150,3 +150,20 @@ def test_exact_search_stepper_and_presets():
     assert at.session_state["naive__step"] == 0
     at.text_input(key="es_pattern").set_value("ACACAGT").run()
     assert not at.exception, at.exception
+
+
+def test_np_hard_page_widgets():
+    at = open_page("views/p7_np_hard.py")
+    assert not at.exception, at.exception
+    at.slider(key="np_r").set_value(10).run()
+    at.button(key="np_new").click().run()
+    at.slider(key="np_k").set_value(10).run()
+    assert not at.exception, at.exception
+    assert any("Greedy is 1.75 times the shortest" in m.value for m in at.markdown)  # (4k + 2) / (2k + 4) at k = 10
+
+
+def test_results_page_filters():
+    at = open_page("views/p8_results.py")
+    assert not at.exception, at.exception
+    at.selectbox(key="rs_metric").set_value("n_contigs").run()
+    assert not at.exception, at.exception

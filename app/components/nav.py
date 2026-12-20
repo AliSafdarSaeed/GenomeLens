@@ -29,7 +29,9 @@ PAGES = [
     PageSpec("views/p5_assembly_story.py", "Rebuilding a genome", "Rebuilding genomes", "rebuilding",
              ":material/extension:"),
     PageSpec("views/p6_assembly_lab.py", "Assembly lab", "Rebuilding genomes", "assembly-lab", ":material/biotech:"),
-    PageSpec("views/legacy_benchmarks.py", "Benchmarks", "Results", "results", ":material/bar_chart:"),
+    PageSpec("views/p7_np_hard.py", "Why assembly is hard", "Rebuilding genomes", "np-hard",
+             ":material/hourglass_top:"),
+    PageSpec("views/p8_results.py", "Results", "Results", "results", ":material/bar_chart:"),
     PageSpec("views/p9_glossary.py", "Glossary", "Reference", "glossary", ":material/menu_book:", on_path=False),
     PageSpec("views/p10_about.py", "About", "Reference", "about", ":material/info:", on_path=False),
 ]

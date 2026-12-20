@@ -66,3 +66,13 @@ def test_scs_growth_and_adversarial():
     adv = findings.adversarial()
     assert list(adv.k) == list(range(1, 11))
     assert (adv.optimal_len == 2 * adv.k + 4).all() and (adv.greedy_len == 4 * adv.k + 2).all()
+
+
+def test_genome_lengths_match_manifest():
+    from components.data import GENOME_LENGTHS, LIVE_GENOMES, MANIFEST
+
+    rows = [line.split("|") for line in MANIFEST.read_text().splitlines() if line.startswith("| ") and "NC_" in line]
+    manifest = {r[1].strip(): int(r[4].strip()) for r in rows}
+    assert manifest == GENOME_LENGTHS
+    for label, name in LIVE_GENOMES.items():
+        assert f"{GENOME_LENGTHS[name]:,}" in label

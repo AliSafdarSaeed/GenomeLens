@@ -20,6 +20,7 @@ SEED_K = 12
 READ_LEN = 100
 # only these two genomes ever run live; E. coli is far too big for a laptop demo
 LIVE_GENOMES = {"phiX174 (5,386 letters)": "phix174", "SARS-CoV-2 (29,903 letters)": "sarscov2"}
+GENOME_LENGTHS = {"phix174": 5386, "sarscov2": 29903, "lambda": 48502, "ecoli": 4641652}
 GENOME_NAMES = {"phix174": "phiX174", "sarscov2": "SARS-CoV-2", "lambda": "lambda", "ecoli": "E. coli"}
 
 
