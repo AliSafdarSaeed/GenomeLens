@@ -28,13 +28,17 @@ SEED = 42
 R_GRID = [4, 6, 8, 10, 12, 14, 16, 18, 20]
 MAX_R = 20  # memory: the two DP tables at R = 22 would need about 1.4 GB
 FULL_INSTANCES = 40  # for R <= 12
-MIN_INSTANCES, BUDGET = 3, 120.0  # phix, larger R: as many instances as fit in about 2 minutes
+# Fixed instance counts, so a rerun gives the same rows whatever the machine speed.
+# phix at R = 18 and 20: the counts that fitted in about 2 minutes per R on the first run.
+PHIX_LARGE_R_INSTANCES = {18: 7, 20: 3}
 REPEATS_SEED = SEED + 1  # the repeats kind has its own random stream, so it can be rerun alone
 
 
-def repeats_instances(r: int) -> int:
-    """Fixed instance count for the repeats kind (no timing involved, so reruns give the same rows)."""
-    return FULL_INSTANCES if r <= 16 else 30
+def instance_count(kind: str, r: int) -> int:
+    """Number of instances for one (kind, R); no timing involved, so reruns give the same rows."""
+    if r <= 16:
+        return FULL_INSTANCES
+    return PHIX_LARGE_R_INSTANCES[r] if kind == "phix" else 30
 TIME_LIMIT = 120.0  # skip an R (and all larger) if one instance is estimated above this
 READ_LEN = (40, 60)
 ADVERSARIAL_K = range(1, 11)
@@ -99,11 +103,7 @@ def run_kind(kind: str, phix: str, rng: random.Random) -> list[dict]:
             if estimate > TIME_LIMIT:
                 print(f"{kind} R={r} and above: skipped, one instance estimated at {estimate:.0f}s > {TIME_LIMIT:.0f}s")
                 break
-            n_inst = max(MIN_INSTANCES, min(FULL_INSTANCES, int(BUDGET / estimate)))
-        else:
-            n_inst = FULL_INSTANCES
-        if kind == "repeats":
-            n_inst = repeats_instances(r)
+        n_inst = instance_count(kind, r)
         done, times = 0, []
         for inst in range(n_inst):
             read_len = rng.randint(*READ_LEN)

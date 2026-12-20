@@ -34,10 +34,10 @@ pip install -e .
 |---|---|---|---|
 | 1. Download genomes | `python scripts/download_genomes.py` | `data/raw/*.fasta`, `data/MANIFEST.md` | under a minute |
 | 2. Simulate reads | `python scripts/simulate_reads.py` | `data/reads/*.csv` | under a minute |
-| 3. Mapping benchmark | `python scripts/run_mapping_benchmarks.py` | `results/benchmarks/mapping.csv`, `ecoli_ambiguous_check.csv`, 5 figures | about 8 minutes |
+| 3. Mapping benchmark | `python scripts/run_mapping_benchmarks.py` | `results/benchmarks/mapping.csv`, `ecoli_ambiguous_check.csv`, 5 figures | 6 to 8 minutes |
 | 4. Worst-case benchmark | `python scripts/run_worst_case_benchmark.py` | `mapping_worst_case.csv`, 1 figure | a few seconds |
 | 5. Assembly benchmark | `python scripts/run_assembly_benchmarks.py` | `assembly.csv`, 3 figures | under a minute |
-| 6. Exact superstring benchmark | `python scripts/run_scs_benchmark.py` | `scs_exact.csv`, 2 figures | about 13 minutes |
+| 6. Exact superstring benchmark | `python scripts/run_scs_benchmark.py` | `scs_exact.csv`, 2 figures | 40 to 50 minutes |
 | 7. Tests | `pytest` | 73 tests | about 20 seconds |
 | 8. Demo app | `streamlit run app/streamlit_app.py` | opens in the browser | |
 
@@ -45,7 +45,7 @@ Notes:
 - Step 1 skips genomes that are already downloaded; add `--force` to download again.
 - Step 2 also writes reads with indels: `<genome>_cov10_sub0.01_indel<rate>.csv` for phiX174, SARS-CoV-2 and lambda.
 - Steps 3 to 6 overwrite the committed results. Each takes `--plots-only` to redraw its figures from the existing CSV without rerunning.
-- In step 6 no single instance takes more than about 75 seconds; the larger read counts (R = 18 and 20) run fewer instances to keep each R to about 2 minutes.
+- In step 6 no single instance took more than about 95 seconds on our laptop. Instance counts are fixed (40 per R up to R = 16; at R = 18 and 20, 7 and 3 for phiX174 and 30 for planted repeats), so a rerun gives the same rows on any machine. `--only-repeats` reruns just the planted-repeats part.
 - Some tests and the app need the downloaded genomes; without them those tests are skipped.
 
 ## Demo app pages

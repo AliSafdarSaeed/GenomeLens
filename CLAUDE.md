@@ -312,7 +312,7 @@ Not started. Details to be decided with the user.
 
 ## 9. Status
 
-**Current phase:** Phase 5 (dashboard redesign), not started. Details to be decided with the user.
+**Current phase:** technical work complete (Version 2, tag `v2.0`). Phase 5 (dashboard redesign) is next, details to be decided with the user.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
@@ -366,6 +366,14 @@ _Add one at the end of each phase, newest at the bottom._
 - Exact SCS: median 0.015 s at R = 10, 3.0 s at R = 16, 70.6 s at R = 20 (2^R growth). Greedy optimal on all 290 phiX174 instances; with planted repeats optimal on 82 of 136 (mean ratio 1.047, worst 1.243); adversarial ratio 1.00 to 1.75 for k = 1 to 10.
 - Skipped: R above 20 for exact SCS (about 6 minutes per instance at R = 22); the planted-repeats kind for R = 4 to 8 (two copies longer than a read do not fit) and 39 of 40 windows at R = 10.
 
+**Phase 4 cleanup, 2026-12-20: before Phase 5 (tag `v2.0`)**
+- Built: `scripts/run_scs_benchmark.py` (planted-repeats genome of max(R·L/4, 4·(L + 10)) letters, own random stream seed 43, fixed instance counts for every (kind, R), `--only-repeats` that keeps the other rows byte for byte); report notes and presentation now lead with the correct / ambiguous / wrong / unmapped split, and mention the Version 1 `accuracy` once. 2 commits.
+- Planted repeats rerun: 40 instances for R = 4 to 16 and 30 at R = 18 and 20 (340 in total, was 136). Greedy optimal on 234 of 340, mean ratio 1.020, worst 1.201 (R = 16); optimal on 39 of 40 at R = 4 but 13 of 30 at R = 20. phiX174 and adversarial rows unchanged.
+- Fresh clone: every README step ran in order (download 14 s, simulate 4 s, mapping 352 s, worst case 5 s, assembly 11 s, exact SCS 2,751 s), 73 tests passed, and all 5 app pages open in AppTest with no exceptions, errors or warnings. All 34 read files byte-identical; `mapping.csv`, `assembly.csv`, `mapping_worst_case.csv`, `ecoli_ambiguous_check.csv` identical except `seconds`; `scs_exact.csv` repeats and adversarial rows identical.
+- Found and fixed: the phiX174 SCS instance count at R = 18 and 20 depended on measured speed (the slower clone run fitted 12 instead of 7 at R = 18, which also shifted R = 20). Counts are now fixed at 7 and 3; a replay of the random draws gives exactly the committed instance plan (630 instances).
+- The first clone run was stopped by Claude Code during the SCS step because the laptop ran low on memory (not the script's own use, about 170 MB at R = 20); the step was rerun on its own and finished.
+- Skipped: nothing.
+
 <!--
 Template:
 #### Phase N: <name> (YYYY-MM-DD)
@@ -409,10 +417,12 @@ Template:
 - (Phase 4) Repeat-aware mapping aligns at most N = 10 tied candidates (E. coli repeats in our sample have at most 8 copies). Places within 5 bp are merged. Start, score and `ops` still come from the lowest top-voted candidate, so old accuracy and op counts cannot change; the extra alignments go in `extra_ops`. `ambiguous` is a property of `MapResult` (2 or more positions), not a stored field. All seed-and-extend rows in `mapping.csv` now use `max_candidates = 10`; naive and KMP get their positions from their exact hit list.
 - (Phase 4) The simulator's 4th positional parameter is renamed `error_rate` -> `sub_rate` (all callers pass it by position); `ins_rate` and `del_rate` are keyword-only. Indel reads draw their start from [0, n - L - L/2] to leave room for deletions. Indel files are named `<genome>_cov10_sub0.01_indel<r>.csv`; the 0% point reuses the err0.01 file.
 - (Phase 4) `mapping.csv` gains columns `indel_rate, correct, ambiguous, wrong, unmapped, extra_ops` and methods `seed_extend_banded`; new file `ecoli_ambiguous_check.csv`. The two Version 1 mapping figures filter to `indel_rate == 0` and the old methods and came out byte-identical. The per-run time limit in the mapping script is now 120 s (was 300 s); no run hit it.
-- (Phase 4) Exact SCS instances: read length random in 40 to 60, R distinct starts, window max(R·L/4, L + 2R) letters (the user's R·L/4, with a floor so small R still has R distinct starts). Planted repeats: 2 or 3 copies of L + 10 letters, one per equal slot of the window. 40 instances for R up to 16; R = 18 and 20 run as many as fit in about 2 minutes (at least 3). R is capped at 20: R = 22 is estimated at about 6 minutes per instance and about 740 MB of tables. The DP tables are `array('i')` (4 bytes per entry) instead of lists.
+- (Phase 4) Exact SCS instances: read length random in 40 to 60, R distinct starts, window max(R·L/4, L + 2R) letters (the user's R·L/4, with a floor so small R still has R distinct starts). Planted repeats: 2 or 3 copies of L + 10 letters, one per equal slot of the window. 40 instances for R up to 16; R = 18 and 20 run as many as fit in about 2 minutes (at least 3). (Cleanup: now fixed counts, phiX174 7 and 3, planted repeats 30 and 30; the repeats genome is at least 4·(L + 10) letters so three copies always fit, and the repeats kind has its own random stream, seed 43.) R is capped at 20: R = 22 is estimated at about 6 minutes per instance and about 740 MB of tables. The DP tables are `array('i')` (4 bytes per entry) instead of lists.
 - (Phase 4) `greedy_scs` = remove contained reads, then the Phase 2 `greedy_assemble` with minimum overlap 1, then concatenate the contigs. Phase 2 `greedy_assemble` is unchanged.
 - (Phase 4) The app's Mapping page shows `ops + extra_ops` as "Operations", since it runs with `max_candidates = 10`.
 - (Phase 4) Section 8 changed: 3 to 6 commits per phase (Phase 4 used 6, as the user asked). Section 0 rule 4 and Section 3 reworded ("MVP" wording removed); indels moved out of "Out of scope".
+
+- (Cleanup) Report notes and presentation use the correct / ambiguous / wrong / unmapped split as the headline mapping metric; the Version 1 `accuracy` column stays in `mapping.csv` and is mentioned once. The app's Mapping page still shows "Accuracy" first; that is left for the Phase 5 redesign.
 
 ### Known issues
 - E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 2 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug. Since Phase 4 these reads are reported as ambiguous.
@@ -421,7 +431,7 @@ Template:
 - de Bruijn with 1% errors gives N50 of only 165 to 448, and is worse at 30x than at 10x (see Phase 2 log). The fixed count-of-2 filter lets repeated errors through at high coverage; bubble removal is out of scope.
 - With k = 21 on SARS-CoV-2 30x the graph has one more edge than a simple path (29,866 nodes, 29,866 edges), so a 20-mer repeats. Hierholzer still finds an Eulerian path; it covers the genome (100% genome fraction), but with repeats an Eulerian path is not guaranteed to be in the true order.
 
-- (Phase 4) The mapping benchmark now takes about 8 minutes in total and the exact SCS benchmark about 13. Every single run stays under about 2 minutes; the longest exact SCS instance took 74.5 s.
+- (Phase 4) The mapping benchmark takes 6 to 8 minutes in total and the exact SCS benchmark 40 to 50 minutes (after the cleanup's larger repeats grid). The slowest single SCS instance took 95 s on the fresh-clone run. Every single run stays under about 2 minutes; the longest exact SCS instance took 74.5 s.
 - (Phase 4, fixed in the cleanup) The planted-repeats SCS kind had only 1 instance at R = 10 and none below; its genome is now long enough for 3 copies at every R.
 
 ### Ideas for later (not built yet)
