@@ -28,7 +28,13 @@ SEED = 42
 R_GRID = [4, 6, 8, 10, 12, 14, 16, 18, 20]
 MAX_R = 20  # memory: the two DP tables at R = 22 would need about 1.4 GB
 FULL_INSTANCES = 40  # for R <= 12
-MIN_INSTANCES, BUDGET = 3, 120.0  # for larger R: as many instances as fit in about 2 minutes
+MIN_INSTANCES, BUDGET = 3, 120.0  # phix, larger R: as many instances as fit in about 2 minutes
+REPEATS_SEED = SEED + 1  # the repeats kind has its own random stream, so it can be rerun alone
+
+
+def repeats_instances(r: int) -> int:
+    """Fixed instance count for the repeats kind (no timing involved, so reruns give the same rows)."""
+    return FULL_INSTANCES if r <= 16 else 30
 TIME_LIMIT = 120.0  # skip an R (and all larger) if one instance is estimated above this
 READ_LEN = (40, 60)
 ADVERSARIAL_K = range(1, 11)
@@ -39,11 +45,16 @@ def window_length(r: int, read_len: int) -> int:
     return max(r * read_len // 4, read_len + 2 * r)
 
 
+def repeats_length(r: int, read_len: int) -> int:
+    """Genome length for the repeats kind: the usual window, but always room for 3 repeat copies."""
+    return max(window_length(r, read_len), 4 * (read_len + 10))
+
+
 def repeats_genome(rng: random.Random, length: int, read_len: int) -> str | None:
     """Random ACGT genome with 2 or 3 exact copies of a segment of read_len + 10 letters.
 
     Copies go one per equal slot of the genome, at a random offset. Returns None
-    when not even 2 copies fit.
+    when not even 2 copies fit (cannot happen with repeats_length).
     """
     rep_len = read_len + 10
     copies = rng.choice([2, 3])
@@ -91,10 +102,12 @@ def run_kind(kind: str, phix: str, rng: random.Random) -> list[dict]:
             n_inst = max(MIN_INSTANCES, min(FULL_INSTANCES, int(BUDGET / estimate)))
         else:
             n_inst = FULL_INSTANCES
+        if kind == "repeats":
+            n_inst = repeats_instances(r)
         done, times = 0, []
         for inst in range(n_inst):
             read_len = rng.randint(*READ_LEN)
-            wlen = window_length(r, read_len)
+            wlen = window_length(r, read_len) if kind == "phix" else repeats_length(r, read_len)
             if kind == "phix":
                 start = rng.randint(0, len(phix) - wlen)
                 genome = phix[start : start + wlen]
@@ -121,11 +134,21 @@ def run_kind(kind: str, phix: str, rng: random.Random) -> list[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plots-only", action="store_true", help="redraw the figures from the CSV")
+    parser.add_argument("--only-repeats", action="store_true",
+                        help="rerun only the repeats kind and replace its rows in the existing CSV")
     args = parser.parse_args()
-    if not args.plots_only:
+    if args.only_repeats:
         _, phix = read_fasta(PHIX)
-        rng = random.Random(SEED)
-        rows = run_kind("phix", phix, rng) + run_kind("repeats", phix, rng)
+        # work on text lines so the other kinds' rows stay byte for byte as they were
+        old = CSV.read_text().splitlines()
+        new = pd.DataFrame(run_kind("repeats", phix, random.Random(REPEATS_SEED)))
+        new_lines = new.to_csv(index=False, header=False).splitlines()
+        keep = lambda kind: [line for line in old[1:] if line.startswith(kind + ",")]
+        CSV.write_text("\n".join([old[0], *keep("phix"), *new_lines, *keep("adversarial")]) + "\n")
+        print(f"replaced the repeats rows in {CSV}")
+    elif not args.plots_only:
+        _, phix = read_fasta(PHIX)
+        rows = run_kind("phix", phix, random.Random(SEED)) + run_kind("repeats", phix, random.Random(REPEATS_SEED))
         for k in ADVERSARIAL_K:
             reads = ["c" + "ab" * k, "ba" * k, "ab" * k + "c"]
             res = solve(reads)

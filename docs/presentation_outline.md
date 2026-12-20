@@ -18,13 +18,13 @@
 
 ### 3. Data and method
 - 4 NCBI genomes: phiX174, SARS-CoV-2, lambda phage, E. coli
-- Our own read simulator: we know every read's true start, so accuracy is exact
-- Substitution rates 0 to 5%, plus 0.5% and 1% indels in Version 2; coverage 10x and 30x; measured accuracy, time and operation counts
+- Our own read simulator: we know every read's true start, so each read is scored exactly as correct, ambiguous, wrong or unmapped
+- Substitution rates 0 to 5%, plus 0.5% and 1% indels in Version 2; coverage 10x and 30x; measured that outcome split, time and operation counts
 - Show: table of genomes (report Section 3)
 
 ### 4. Mapping with exact matching: naive and KMP
 - Naive O(n·m) vs KMP O(n + m) using the prefix function
-- Both exact: accuracy drops from 100% to about 35% at 1% errors, close to 0% at 5%
+- Both exact: correct reads drop from 100% to about 35% at 1% errors and close to 0% at 5%; every other read is unmapped
 - Matches the chance of an error-free read: 0.99^100 = 37%
 - Show: `mapping_accuracy_vs_error_rate.png`
 
@@ -37,7 +37,7 @@
 ### 6. Seed-and-extend: hashing plus dynamic programming
 - k-mer index (hash table of every 12-mer), seeds vote on a position
 - Smith-Waterman checks the best spot and absorbs errors
-- 99.8% or higher accuracy up to 5% errors; about 12,000 ops per read whatever the genome size, even E. coli
+- 99.77% or more of reads correct up to 5% errors on the small genomes, none wrong; about 12,000 ops per read whatever the genome size, even E. coli
 - Show: `mapping_ops_vs_genome_size.png`, then demo "Alignment" page with ACGT vs AGT (score 5, `A-GT`)
 
 ### 7. Assembly is NP-hard
@@ -67,23 +67,24 @@
 ### 11. Exact vs greedy: what NP-hard costs
 - Held-Karp DP over subsets finds the truly shortest superstring: O(2^R·R²)
 - Median 0.015 s at R = 10, 3.0 s at R = 16, 70.6 s at R = 20; each extra read doubles it
-- Greedy: optimal on all 290 phiX174 instances, up to 1.24 times longer with planted repeats, 1.75 times on an adversarial family whose ratio tends to 2
+- Greedy: optimal on all 290 phiX174 instances, optimal on 234 of 340 planted-repeat instances and at most 1.20 times longer, 1.75 times on an adversarial family whose ratio tends to 2
 - Show: `scs_runtime_vs_reads.png`, then `scs_greedy_ratio.png`
 
 ### 12. Faster and tougher alignment: banding and indels
 - Banded Smith-Waterman fills only cells within w = 10 of the seed's diagonal: O(m·w) instead of O(m²)
-- 2,108 instead of 12,008 cells per read (5.7 times fewer), 2.7 to 4.2 times faster, same accuracy in all 22 conditions
-- With 1% substitutions plus 1% indels, KMP maps 9 to 15% of reads, seed-and-extend 100% (gaps absorb indels)
+- 2,108 instead of 12,008 cells per read (5.7 times fewer), 2.7 to 4.2 times faster, same outcome split in all 22 conditions
+- With 1% substitutions plus 1% indels, KMP gets 9 to 15% of reads correct, seed-and-extend 100% (gaps absorb indels)
 - Show: `mapping_banded_vs_full.png`, `mapping_accuracy_vs_indels.png`, demo "Mapping" page with 1% indels and banded on
 
 ### 13. Repeats: say "ambiguous" instead of guessing
 - Align every candidate tied on the top vote (up to 10); keep all places with the best score
 - E. coli error-free: all 22 old misses are ambiguous, 36 ambiguous reads in total, and for all 36 the tied places equal the exact copies in the genome
 - Small genomes: 0 ambiguous reads; extra cost on E. coli about 4% more cells
+- Version 1 reported one accuracy number that hid repeats; correct can even beat it (E. coli at 5% errors: 97.75% vs 97.05%), because aligning every tied candidate finds a better-scoring true place
 - Show: `mapping_outcome_split.png`
 
 ### 14. Conclusions and limitations
-- Exact matching is not enough for real reads; hashing plus DP is fast and accurate, and a band makes it 5.7 times cheaper
+- Exact matching is not enough for real reads; hashing plus DP is fast and gets nearly every read correct, and a band makes it 5.7 times cheaper
 - NP-hardness is real: exact SCS stops at about 20 reads, greedy is fast and usually optimal but up to about 2 times off
 - Repeats are the core difficulty for both jobs: 36 of 2,000 E. coli reads can't be placed for sure, and we now say so
 - Limits: simulated reads, forward strand only, uniform indel rates, pure Python speed

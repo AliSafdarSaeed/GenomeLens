@@ -274,8 +274,8 @@ BENCHMARK_FIGURES = [
      "Version 2: the exact shortest common superstring (Held-Karp DP) grows as 2^R: a median "
      "70.6 s per instance at R = 20 on phiX174, while greedy takes under 0.01 s."),
     ("scs_greedy_ratio.png",
-     "Version 2: greedy was optimal on all 290 phiX174 instances and 82 of 136 planted-repeat "
-     "instances (worst 1.24 times the optimum); on the adversarial family its ratio climbs "
+     "Version 2: greedy was optimal on all 290 phiX174 instances and 234 of 340 planted-repeat "
+     "instances (worst 1.20 times the optimum); on the adversarial family its ratio climbs "
      "toward 2 (1.75 at k = 10)."),
 ]
 

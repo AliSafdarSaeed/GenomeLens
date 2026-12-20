@@ -422,7 +422,7 @@ Template:
 - With k = 21 on SARS-CoV-2 30x the graph has one more edge than a simple path (29,866 nodes, 29,866 edges), so a 20-mer repeats. Hierholzer still finds an Eulerian path; it covers the genome (100% genome fraction), but with repeats an Eulerian path is not guaranteed to be in the true order.
 
 - (Phase 4) The mapping benchmark now takes about 8 minutes in total and the exact SCS benchmark about 13. Every single run stays under about 2 minutes; the longest exact SCS instance took 74.5 s.
-- (Phase 4) The planted-repeats SCS kind has only 1 instance at R = 10 and none below, because two copies of a segment longer than a read barely fit in a window of R·L/4 letters.
+- (Phase 4, fixed in the cleanup) The planted-repeats SCS kind had only 1 instance at R = 10 and none below; its genome is now long enough for 3 copies at every R.
 
 ### Ideas for later (not built yet)
 - Reverse-complement handling.
