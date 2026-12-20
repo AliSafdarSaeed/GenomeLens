@@ -1,6 +1,9 @@
 """Evaluation metrics."""
 
 from genomelens.mapping.kmer_index import build_kmer_index
+from genomelens.mapping.seed_extend import SAME_PLACE, merge_close_positions
+
+OUTCOMES = ("correct", "ambiguous", "wrong", "unmapped")
 
 
 def mapping_accuracy(mapped: list[int | None], true: list[int], tolerance: int = 5) -> float:
@@ -61,3 +64,31 @@ def genome_fraction(contigs: list[str], reference: str, k: int = 15) -> float:
             for pos in index.get(contig[i : i + k], ()):
                 covered[pos : pos + k] = b"\x01" * k
     return 100.0 * sum(covered) / len(reference)
+
+
+def classify_read(positions: list[int], true_start: int, tolerance: int = SAME_PLACE) -> str:
+    """Classify one mapped read.
+
+    positions are the best-scoring mapped starts (close ones are merged first).
+    - unmapped: no position
+    - correct: one best position, within +-tolerance of the true start
+    - ambiguous: two or more tied best positions and the true start is among them
+    - wrong: anything else that mapped
+    Time O(p log p) for p positions.
+    """
+    merged = merge_close_positions(positions, tolerance)
+    if not merged:
+        return "unmapped"
+    hit = any(abs(p - true_start) <= tolerance for p in merged)
+    if len(merged) == 1:
+        return "correct" if hit else "wrong"
+    return "ambiguous" if hit else "wrong"
+
+
+def outcome_fractions(all_positions: list[list[int]], true_starts: list[int]) -> dict[str, float]:
+    """Fraction of reads in each outcome (correct, ambiguous, wrong, unmapped); they sum to 1."""
+    counts = {o: 0 for o in OUTCOMES}
+    for positions, t in zip(all_positions, true_starts):
+        counts[classify_read(positions, t)] += 1
+    n = len(true_starts)
+    return {o: (c / n if n else 0.0) for o, c in counts.items()}

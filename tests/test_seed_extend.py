@@ -60,3 +60,39 @@ def test_band_none_is_the_old_full_alignment():
     index = build_kmer_index(RANDOM_GENOME, 12)
     res = seed_extend_map(RANDOM_GENOME[1000:1100], RANDOM_GENOME, index, 12)
     assert res.ops == 8 + 100 * 120
+
+
+# ---- Version 2: repeat-aware mapping ----
+
+def _genome_with_repeat() -> tuple[str, int, int]:
+    """Random genome with a 150 bp segment copied to a second place."""
+    rng = random.Random(11)
+    g = [rng.choice("ACGT") for _ in range(3000)]
+    g[2000:2150] = g[500:650]
+    return "".join(g), 500, 2000
+
+
+def test_read_in_repeat_is_ambiguous_with_both_positions():
+    g, p1, p2 = _genome_with_repeat()
+    index = build_kmer_index(g, 12)
+    res = seed_extend_map(g[520:620], g, index, 12, max_candidates=10)
+    assert res.ambiguous
+    assert res.positions == [520, p2 + 20]
+    assert res.extra_ops > 0
+
+
+def test_unique_read_is_not_ambiguous():
+    g, _, _ = _genome_with_repeat()
+    index = build_kmer_index(g, 12)
+    res = seed_extend_map(g[1200:1300], g, index, 12, max_candidates=10)
+    assert not res.ambiguous and res.positions == [1200]
+
+
+def test_repeat_aware_keeps_old_start_score_ops():
+    g, _, _ = _genome_with_repeat()
+    index = build_kmer_index(g, 12)
+    for s in (0, 520, 1200, 2010, 2890):
+        read = g[s : s + 100]
+        old = seed_extend_map(read, g, index, 12)
+        new = seed_extend_map(read, g, index, 12, max_candidates=10)
+        assert (new.start, new.score, new.ops) == (old.start, old.score, old.ops)

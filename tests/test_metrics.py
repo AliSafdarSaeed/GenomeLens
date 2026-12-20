@@ -29,3 +29,22 @@ def test_genome_fraction():
     assert genome_fraction([REF], REF) == 100.0
     assert genome_fraction([REF[:1000]], REF) == 50.0
     assert genome_fraction(["A" * 15 + "C" * 15], "G" * 100) == 0.0
+
+
+# ---- Version 2: correct / ambiguous / wrong / unmapped ----
+
+from genomelens.evaluation.metrics import classify_read, outcome_fractions
+
+
+def test_classify_read():
+    assert classify_read([], 100) == "unmapped"
+    assert classify_read([103], 100) == "correct"
+    assert classify_read([300], 100) == "wrong"
+    assert classify_read([100, 900], 100) == "ambiguous"
+    assert classify_read([500, 900], 100) == "wrong"
+    assert classify_read([100, 103], 100) == "correct"  # within 5 bp: one place
+
+
+def test_outcome_fractions_sum_to_one():
+    f = outcome_fractions([[10], [10, 500], [], [999]], [10, 500, 5, 10])
+    assert f == {"correct": 0.25, "ambiguous": 0.25, "wrong": 0.25, "unmapped": 0.25}
