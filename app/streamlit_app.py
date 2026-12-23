@@ -10,6 +10,9 @@ from pathlib import Path
 APP_DIR = Path(__file__).resolve().parent
 if str(APP_DIR) not in sys.path:  # AppTest does not add the script folder, streamlit run does
     sys.path.insert(0, str(APP_DIR))
+SRC_DIR = APP_DIR.parent / "src"
+if str(SRC_DIR) not in sys.path:  # Streamlit Cloud installs requirements.txt only, not our package
+    sys.path.insert(0, str(SRC_DIR))
 
 import streamlit as st  # noqa: E402
 

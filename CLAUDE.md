@@ -89,7 +89,7 @@ GenomeLens implements several algorithms for each job, runs them on real public 
 - Graph error correction (tip or bubble removal) beyond the simple coverage filter in Phase 2.
 - Assembling E. coli (too large for pure Python greedy assembly).
 - React or any custom front end. Streamlit only.
-- Deployment.
+- Deployment, except the dashboard on Streamlit Community Cloud (Section 10).
 
 ---
 
@@ -175,7 +175,7 @@ genomelens/
     └── screenshots/           # dashboard screenshots for the README (Phase 5)
 ```
 
-**.gitignore** must include: `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `data/raw/*`, `data/reads/*`, but keep `data/raw/.gitkeep` and `data/reads/.gitkeep` (use `!` rules). Downloaded and generated data are not committed; the scripts recreate them.
+**.gitignore** must include: `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `data/raw/*`, `data/reads/*`, but keep `data/raw/.gitkeep` and `data/reads/.gitkeep` (use `!` rules). Downloaded and generated data are not committed; the scripts recreate them. Exception: `phix174.fasta` and `sarscov2.fasta` are committed because the deployed dashboard needs them (Section 10).
 
 ---
 
@@ -321,7 +321,7 @@ Goal: replace the Version 1 demo app with a dashboard a beginner can follow on t
    - Don't rewrite or delete earlier log entries. Keep the rest of this file as it is unless a decision changed it; if so, edit that section and mention the change in Section 10.
 3. Commit:
    - `git add -A` (the `.gitignore` keeps data out), then commit with the message given in the phase.
-   - Never commit `.venv/`, downloaded genomes or simulated reads.
+   - Never commit `.venv/`, downloaded genomes (except `phix174.fasta` and `sarscov2.fasta`) or simulated reads.
    - Don't push to a remote unless the user asks.
 4. Tell the user, in a few short lines: what was built, the headline results, anything skipped or broken, and that the next phase is ready when they are.
 
@@ -461,6 +461,7 @@ Template:
 - (Phase 5) The assembly lab runs greedy on every setting (also SARS-CoV-2 at 30x, which the Phase 2 benchmark grid left out): the slowest case takes 1.8 s and is cached.
 - (Phase 5) The default page is served at `/`, not `/start`.
 - (Phase 5) The dev-server launch file used with Claude Code (`.claude/launch.json`) is kept outside the repo.
+- (Deployment, 2026-12-23) At the user's request the dashboard is prepared for Streamlit Community Cloud (branch `master`, main file `app/streamlit_app.py`, Python 3.12). The two genomes that run live, phiX174 and SARS-CoV-2 (about 36 KB together), are committed, and `app/streamlit_app.py` adds `src/` to the import path because the cloud installs only `requirements.txt`.
 
 ### Known issues
 - E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 2 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug. Since Phase 4 these reads are reported as ambiguous.

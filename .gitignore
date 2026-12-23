@@ -6,6 +6,9 @@ __pycache__/
 data/raw/*
 !data/raw/.gitkeep
 !data/raw/README.md
+# the two small genomes the dashboard needs when deployed
+!data/raw/phix174.fasta
+!data/raw/sarscov2.fasta
 data/reads/*
 !data/reads/.gitkeep
 !data/reads/README.md
