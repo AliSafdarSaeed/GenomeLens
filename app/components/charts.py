@@ -12,6 +12,7 @@ FONT = dict(family="Source Sans Pro, sans-serif", size=14, color="#1F2937")
 
 
 def base_layout(fig: go.Figure, title: str = "", height: int = 380, **kw) -> go.Figure:
+    """Apply shared styling, title and pixel height in place and return the same figure."""
     fig.update_layout(
         title=dict(text=title, x=0, font=dict(size=16)) if title else None,
         height=height, font=FONT, plot_bgcolor="white", paper_bgcolor="white",
@@ -87,10 +88,12 @@ def outcome_bar(fractions: dict[str, float], title: str = "", height: int = 120)
 
 
 def pct(v: float) -> str:
+    """Format a fraction as a percentage with one decimal place."""
     return f"{100 * v:.1f}%"
 
 
 def per_read(df: pd.DataFrame) -> pd.Series:
+    """Return operations per read for each row. Exclude index builds with zero reads first."""
     return df.total_ops / df.n_reads
 
 
@@ -100,6 +103,7 @@ KIND_LABELS = {"phix": "phiX174 windows", "repeats": "planted repeats"}
 
 
 def _mapping_rows() -> pd.DataFrame:
+    """Return a copy of the rows for plotted mapping methods, excluding index builds."""
     df = load_csv("mapping")
     return df[df.method.isin(MAP_METHODS)].copy()
 
@@ -141,6 +145,7 @@ def ops_vs_genome_chart() -> go.Figure:
 
 
 def indel_chart() -> go.Figure:
+    """Compare mapping methods across indel rates with substitutions fixed at 1%."""
     df = _mapping_rows()
     df = df[(df.error_rate == 0.01) & df.genome.isin(["phix174", "sarscov2", "lambda"])]
     fig = go.Figure()
@@ -176,6 +181,7 @@ def outcome_split_chart(error_rate: float) -> go.Figure:
 
 
 def banded_chart() -> go.Figure:
+    """Compare full and banded alignment work at 1% substitutions with no indels."""
     df = _mapping_rows()
     df = df[df.method.isin(["seed_extend", "seed_extend_banded"]) & (df.indel_rate == 0)
             & (df.error_rate == 0.01)].copy()

@@ -25,6 +25,7 @@ GENOME_NAMES = {"phix174": "phiX174", "sarscov2": "SARS-CoV-2", "lambda": "lambd
 
 
 def genome_available(name: str) -> bool:
+    """Check for a local FASTA file using the genome's short name."""
     return (RAW / f"{name}.fasta").exists()
 
 
@@ -38,14 +39,17 @@ def require_genome(name: str) -> bool:
 
 @st.cache_data(show_spinner=False)
 def load_genome(name: str) -> str:
+    """Cache the first FASTA sequence by short name, without its header."""
     return read_fasta(RAW / f"{name}.fasta")[1]
 
 
 @st.cache_resource(show_spinner=False)
 def load_index(name: str, k: int = SEED_K) -> dict[str, list[int]]:
+    """Return the shared index for this genome and k. Callers should treat it as read-only."""
     return build_kmer_index(load_genome(name), k)
 
 
 @st.cache_data(show_spinner=False)
 def load_csv(stem: str) -> pd.DataFrame:
+    """Load a benchmark by filename stem. Streamlit gives each caller a copy."""
     return pd.read_csv(BENCH / f"{stem}.csv")

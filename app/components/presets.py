@@ -47,6 +47,7 @@ PRESETS: dict[str, tuple[str, dict, str]] = {
 
 
 def request(name: str) -> None:
+    """Queue a preset by name so the destination page can apply it before drawing widgets."""
     st.session_state[PENDING] = name
 
 
@@ -65,6 +66,7 @@ def apply(current_path: str) -> None:
 
 
 def sidebar() -> None:
+    """Register one button per preset, preserving the order in PRESETS."""
     with st.expander("Demo presets", icon=":material/slideshow:"):
         for i, (name, (_, _, desc)) in enumerate(PRESETS.items()):
             st.button(name, key=f"preset_{i}", on_click=request, args=(name,), help=desc, width="stretch")

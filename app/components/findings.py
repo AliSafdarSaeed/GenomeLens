@@ -10,6 +10,7 @@ SMALL_GENOMES = ["phix174", "sarscov2", "lambda"]
 
 
 def _mapping() -> pd.DataFrame:
+    """Exclude index construction rows because they have no read outcomes."""
     df = load_csv("mapping")
     return df[df["method"] != "index_build"].copy()
 
@@ -22,6 +23,7 @@ def seed_extend_correct(error_rate: float = 0.05) -> dict[str, float]:
 
 
 def exact_correct(method: str, error_rate: float) -> dict[str, float]:
+    """Return correct fractions by genome for one exact method without indels."""
     df = _mapping()
     rows = df[(df["method"] == method) & (df["error_rate"] == error_rate) & (df["indel_rate"] == 0)]
     return dict(zip(rows["genome"], rows["correct"]))
@@ -67,6 +69,7 @@ def indel_results(indel_rate: float = 0.01) -> dict[str, dict[str, float]]:
 
 
 def ecoli_ambiguity() -> dict[str, int]:
+    """Summarize tied positions, exact copies and previous misses in the E. coli check."""
     df = load_csv("ecoli_ambiguous_check")
     m = _mapping()
     sample = m[(m["genome"] == "ecoli") & (m["method"] == "seed_extend") & (m["error_rate"] == 0)
@@ -112,6 +115,7 @@ def scs_growth_per_read(kind: str = "phix", r_lo: int = 10, r_hi: int = 20) -> f
 
 
 def scs_ratio_summary() -> pd.DataFrame:
+    """Summarize greedy-to-optimal length ratios by dataset, excluding adversarial cases."""
     df = load_csv("scs_exact")
     df = df[df["kind"] != "adversarial"]
     return (df.groupby("kind")
@@ -121,6 +125,7 @@ def scs_ratio_summary() -> pd.DataFrame:
 
 
 def adversarial() -> pd.DataFrame:
+    """Return optimal and greedy lengths and their ratio in increasing order of k."""
     df = load_csv("scs_exact")
     df = df[df["kind"] == "adversarial"].copy()
     df["k"] = df["k"].astype(int)
