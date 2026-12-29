@@ -2,7 +2,7 @@
 
 This file is the single source of truth for this project. Read it fully at the start of every session before doing anything else. It tells you what the project is, what has been done, what to do next, and how to keep this file up to date.
 
-**Versions.** GenomeLens has two versions. Version 1 (Phases 1 to 3) is the base project: data pipeline, five mapping methods, two assemblers, benchmarks, demo app and report material. Version 2 (Phase 4, extended) adds four improvements on top: exact Shortest Common Superstring vs greedy, banded Smith-Waterman, indels in the simulated reads, and repeat-aware mapping. With the Version 2 options off, every Version 1 number reproduces exactly. Phase 5 replaced the demo app with a dashboard for beginners (step-by-step animations, live labs, interactive results); it changed no algorithm and no result. Phase 6 replaced it with a React site (`web/`) that runs the same Python in the browser; again no algorithm and no result changed.
+**Versions.** GenomeLens has two versions. Version 1 (Phases 1 to 3) is the base project: data pipeline, five mapping methods, two assemblers, benchmarks, demo app and report material. Version 2 (Phase 4, extended) adds four improvements on top: exact Shortest Common Superstring vs greedy, banded Smith-Waterman, indels in the simulated reads, and repeat-aware mapping. With the Version 2 options off, every Version 1 number reproduces exactly. Phase 5 replaced the demo app with a dashboard for beginners (step-by-step animations, live labs, interactive results); it changed no algorithm and no result. Phase 6 replaced it with a React site (`web/`) that runs the same Python in the browser; again no algorithm and no result changed. Phase 7 made that site easier to follow and to present: algorithm names on every step, larger text, and a clearer KMP chapter.
 
 ---
 
@@ -166,7 +166,7 @@ genomelens/
 │
 ├── web/                       # React dashboard (Phase 6)
 │   ├── src/chapters/          # the story: problem, exact, seeds, greedy, graph, hard; index.ts lists them
-│   ├── src/ui/                # shared parts: Beat (one step), kit (buttons, sliders, playback), charts, Landscape, Code
+│   ├── src/ui/                # shared parts: Beat (one step), kit (buttons, sliders, playback), algos (name badges), charts, Landscape, Code
 │   ├── src/py/                # worker that runs src/genomelens in the browser, and its client
 │   ├── src/data/              # findings computed from the CSVs, toy genome reads
 │   ├── src/content/           # glossary
@@ -230,7 +230,7 @@ The script must skip files that already exist unless `--force` is passed.
 
 ## 7. Phases
 
-There are **6 phases**. Phases 1 to 3 built Version 1, Phase 4 built Version 2, Phase 5 redesigned the Streamlit dashboard, Phase 6 replaced it with a React site. Each ends with the end-of-phase routine in Section 8.
+There are **7 phases**. Phases 1 to 3 built Version 1, Phase 4 built Version 2, Phase 5 redesigned the Streamlit dashboard, Phase 6 replaced it with a React site, Phase 7 made that site visual-first. Each ends with the end-of-phase routine in Section 8.
 
 ### Phase 1: Setup, data and mapping
 
@@ -328,6 +328,16 @@ Goal: a front end that looks good, is easy to follow, and leaves a visitor under
 3. **Look.** Cream background, black outlines, blocks of colour. Depth (a thick lower edge) means "you can press this" or "a quantity that piles up"; everything else is flat. Colour meanings are fixed: sun = look here, mint = match, correct, seed-and-extend, coral = mismatch, typo, exact solver, sky = KMP, tanger = greedy, grape = de Bruijn, teal = banded, stone = naive, not found.
 4. **Extras:** guess-first questions, press a letter to break it, the Smith-Waterman table as a landscape, a puzzle to solve by hand, "See the Python", glossary, presenter mode, keyboard control.
 
+### Phase 7: Visual-first pass
+
+Goal: a newcomer can follow each step from the picture alone, and the site reads well on a projector. Asked for by the user after a page-by-page review. Same ground rules as Phase 6: no algorithm, result or Streamlit file changes.
+
+1. **Name the algorithm.** Every step that runs an algorithm shows a coloured badge (name, course topic, cost) above its title, in the algorithm's fixed colour.
+2. **Bigger.** Larger text and letter tiles; text size shrinks a little on short screens so every step still fits without scrolling.
+3. **KMP chapter.** Shorter examples, a pattern that glides instead of jumping, a faded row where naive would restart, playback that pauses at KMP's first jump, captions in plain words, and a step comparing how far KMP and naive jump, with the prefix table as KMP's cheat sheet.
+4. **Fewer controls.** Less important settings on the two lab steps fold under "More options".
+5. **Docs.** The demo script follows the new order and has a short version.
+
 ---
 
 ## 8. End-of-phase routine (do this every time)
@@ -350,7 +360,7 @@ Goal: a front end that looks good, is easy to follow, and leaves a visitor under
 
 ## 9. Status
 
-**Current phase:** all six phases done. Phase 6 (React dashboard) was built on branch `phase-6-react-dashboard` and is merged into master. No further phase is planned.
+**Current phase:** Phase 7 (visual-first pass) in progress on branch `phase-7-visual-first`, pushed but not merged into master. Phases 1 to 6 are done and merged.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
@@ -358,6 +368,7 @@ Goal: a front end that looks good, is easy to follow, and leaves a visitor under
 - [x] Phase 4: Version 2 improvements
 - [x] Phase 5: Dashboard redesign for beginners
 - [x] Phase 6: React dashboard
+- [ ] Phase 7: Visual-first pass (first slice done)
 
 **Confirmed project facts** (fill in when the user provides them)
 - Group members: Ali Safdar Saeed, M. Hamid Sarfraz, Saqib Mehmood
@@ -437,6 +448,12 @@ Template:
 - No algorithm, tracer, result or Streamlit file changed.
 - Follow-up: merged Saqib's 5 commits from `origin/master` (edge-case, integration, navigation and benchmark tests, Streamlit docstrings, README setup guide) into the branch. Only `README.md` conflicted. 178 pytest tests and 8 vitest tests, all passing.
 
+**Phase 7, 2026-12-29: Visual-first pass, first slice (owner: Hamid)**
+- Built: `web/src/ui/algos.tsx` (algorithm list and badge), a badge on 21 of 25 steps (the 4 problem steps run no algorithm), `More` (folded options) and auto-pause stops in `useSteps` in `web/src/ui/kit.tsx`, larger text in `web/src/styles.css` (18 px, shrinking to 16 px on short screens; presenter mode 27 px at 1080p, was about 22 px), the KMP chapter reworked in `web/src/chapters/exact.tsx`, extra lab controls folded in `seeds.tsx` and `graph.tsx`, `docs/demo_script.md` rewritten.
+- KMP chapter order is now naive, KMP run, "How far does each one jump?", the race, break one letter. Examples are about 20 letters (were 32 to 36), so tiles are about three times bigger.
+- Checks: every step fits without scrolling at 1280 x 720 and, in presenter mode, at 1920 x 1080; no console errors; TypeScript compiles; 8 vitest tests pass. No Python, tracer, result or Streamlit file changed.
+- Not done yet (proposed in the review): Smith-Waterman shown as lining two strings up, a flat banded grid instead of the 3D ridge, a greedy overlap leaderboard, the de Bruijn "already here, joined" moment, a simpler real-genome step, and a picture of the order count exploding.
+
 ---
 
 ## 10. Decisions, known issues and ideas for later
@@ -497,6 +514,10 @@ Template:
 - (Phase 6) The greedy toy uses a read every 2 letters, not every letter, so all pieces fit on the screen.
 - (Phase 6) Colours checked with a colour-blindness validator; charts also have direct labels and a table view.
 - (Phase 6) Commits go without a Claude co-author line, as the user prefers. Stage files by name: `GenomeLens_Project_Report.pdf` in the root is the user's and is not committed.
+
+- (Phase 7) A step called "How do you know how far to jump?" was tried with three buttons (slide 1, 2, or past) and replaced at the user's request by a plain comparison of KMP's jump and naive's.
+- (Phase 7) Text size uses clamp(16px, 2.3vh, 18px), so 1280 x 720 still fits every step after the size increase.
+- (Phase 7) The old tag `streamlit-dashboard-v5` (local only) marks the Phase 5 master, kept so the Streamlit version can be checked out.
 
 ### Known issues
 - E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 2 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug. Since Phase 4 these reads are reported as ambiguous.
