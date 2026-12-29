@@ -360,7 +360,7 @@ Goal: a newcomer can follow each step from the picture alone, and the site reads
 
 ## 9. Status
 
-**Current phase:** Phase 7 (visual-first pass) in progress on branch `phase-7-visual-first`, pushed but not merged into master. Phases 1 to 6 are done and merged.
+**Current phase:** Phase 7 (visual-first pass): the first slice, built on branch `phase-7-visual-first`, is merged into master; the remaining visual fixes are listed in its log entry. Phases 1 to 6 are done and merged.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
