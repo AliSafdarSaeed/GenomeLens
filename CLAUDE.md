@@ -2,7 +2,7 @@
 
 This file is the single source of truth for this project. Read it fully at the start of every session before doing anything else. It tells you what the project is, what has been done, what to do next, and how to keep this file up to date.
 
-**Versions.** GenomeLens has two versions. Version 1 (Phases 1 to 3) is the base project: data pipeline, five mapping methods, two assemblers, benchmarks, demo app and report material. Version 2 (Phase 4, extended) adds four improvements on top: exact Shortest Common Superstring vs greedy, banded Smith-Waterman, indels in the simulated reads, and repeat-aware mapping. With the Version 2 options off, every Version 1 number reproduces exactly. Phase 5 replaced the demo app with a dashboard for beginners (step-by-step animations, live labs, interactive results); it changed no algorithm and no result.
+**Versions.** GenomeLens has two versions. Version 1 (Phases 1 to 3) is the base project: data pipeline, five mapping methods, two assemblers, benchmarks, demo app and report material. Version 2 (Phase 4, extended) adds four improvements on top: exact Shortest Common Superstring vs greedy, banded Smith-Waterman, indels in the simulated reads, and repeat-aware mapping. With the Version 2 options off, every Version 1 number reproduces exactly. Phase 5 replaced the demo app with a dashboard for beginners (step-by-step animations, live labs, interactive results); it changed no algorithm and no result. Phase 6 replaced it with a React site (`web/`) that runs the same Python in the browser; again no algorithm and no result changed.
 
 ---
 
@@ -79,7 +79,7 @@ GenomeLens implements several algorithms for each job, runs them on real public 
 - Insertions and deletions in the read simulator.
 - Repeat-aware seed-and-extend: align up to 10 tied candidates and classify each read as correct, ambiguous, wrong or unmapped.
 
-**Demo:** a Streamlit app with 4 pages (Section 7, Phase 3).
+**Demo:** a React site in `web/` (Section 7, Phase 6). The Streamlit app from Phases 3 and 5 stays in `app/`.
 
 **Docs:** README, report notes for the written document, presentation outline.
 
@@ -88,8 +88,7 @@ GenomeLens implements several algorithms for each job, runs them on real public 
 - Real reads from NCBI SRA.
 - Graph error correction (tip or bubble removal) beyond the simple coverage filter in Phase 2.
 - Assembling E. coli (too large for pure Python greedy assembly).
-- React or any custom front end. Streamlit only.
-- Deployment, except the dashboard on Streamlit Community Cloud (Section 10).
+- Deployment, except the Streamlit dashboard on Streamlit Community Cloud (Section 10). Where to host `web/` is the user's decision.
 
 ---
 
@@ -97,6 +96,7 @@ GenomeLens implements several algorithms for each job, runs them on real public 
 
 - **Python 3.10+**, virtual environment in `.venv/`.
 - `requirements.txt`: `requests`, `numpy`, `pandas`, `matplotlib`, `streamlit` (1.45 or newer), `plotly`, `pytest`. Nothing else unless a phase needs it; if you add one, note why in Section 10.
+- **Web dashboard** (`web/`, Phase 6): React, TypeScript, Vite, `motion` for animation, `pyodide` to run Python in the browser, `vitest` for tests. No chart or component library.
 - Package code lives under `src/genomelens/`. Add a small `pyproject.toml` so `pip install -e .` works and imports look like `from genomelens.mapping.kmp import kmp_search`.
 - **Reproducibility:** every random process takes a `seed` argument. Default seed is `42`.
 - **Operation counting:** each search or alignment function returns its result plus an operation count (number of character comparisons, or DP cells filled for Smith-Waterman, or index lookups for seed-and-extend). Benchmarks plot these counts as well as wall-clock time, because counts are machine-independent and line up with the complexity analysis.
@@ -140,6 +140,7 @@ genomelens/
 │   ├── evaluation/
 │   │   ├── metrics.py         # mapping accuracy and outcomes, assembly stats (N50, genome fraction)
 │   │   └── plots.py           # all benchmark figures
+│   ├── webapi.py              # the calls the web dashboard makes; standard library only (Phase 6)
 │   └── tracers/               # step-by-step copies of the algorithms for the dashboard (Phase 5)
 │       ├── exact_search.py    # naive, KMP prefix table, KMP scan
 │       ├── smith_waterman.py  # full and banded table fill and traceback
@@ -163,7 +164,16 @@ genomelens/
 │
 ├── .streamlit/config.toml     # dashboard theme (Phase 5); read from the folder streamlit is run in
 │
-├── app/
+├── web/                       # React dashboard (Phase 6)
+│   ├── src/chapters/          # the story: problem, exact, seeds, greedy, graph, hard; index.ts lists them
+│   ├── src/ui/                # shared parts: Beat (one step), kit (buttons, sliders, playback), charts, Landscape, Code
+│   ├── src/py/                # worker that runs src/genomelens in the browser, and its client
+│   ├── src/data/              # findings computed from the CSVs, toy genome reads
+│   ├── src/content/           # glossary
+│   ├── src/Home.tsx, Results.tsx, app.tsx, styles.css
+│   └── tests/                 # vitest
+│
+├── app/                       # Streamlit dashboard (Phases 3 and 5), kept
 │   ├── streamlit_app.py       # entry point: navigation, sidebar, presets (Phase 5)
 │   ├── views/                 # one file per page: p0_start ... p8_results, p9_glossary, p10_about
 │   └── components/            # shared parts: style, nav, stepper, dna strips, charts, graphs, findings, presets, glossary
@@ -220,7 +230,7 @@ The script must skip files that already exist unless `--force` is passed.
 
 ## 7. Phases
 
-There are **5 phases**. Phases 1 to 3 built Version 1, Phase 4 built Version 2, Phase 5 is planned. Each ends with the end-of-phase routine in Section 8.
+There are **6 phases**. Phases 1 to 3 built Version 1, Phase 4 built Version 2, Phase 5 redesigned the Streamlit dashboard, Phase 6 replaced it with a React site. Each ends with the end-of-phase routine in Section 8.
 
 ### Phase 1: Setup, data and mapping
 
@@ -309,6 +319,15 @@ Goal: replace the Version 1 demo app with a dashboard a beginner can follow on t
 5. Docs: README "Dashboard" section with screenshots, `docs/demo_script.md`, one dashboard line per slide in `docs/presentation_outline.md`.
 6. Commits on branch `phase-5-dashboard`, pushed after each: `phase 5: app structure, theme and shared components`, `phase 5: start page, dna basics and glossary`, `phase 5: exact search stepper (naive vs kmp)`, `phase 5: seed-and-extend and smith-waterman steppers`, `phase 5: mapping lab with side-by-side methods`, `phase 5: assembly story and assembly lab`, `phase 5: np-hardness page and interactive results`, `phase 5: presentation mode, demo presets, polish and docs`. Fast-forwarded into master by Hamid on 2026-12-20 (no pull request).
 
+### Phase 6: React dashboard
+
+Goal: a front end that looks good, is easy to follow, and leaves a visitor understanding what the algorithms do. Asked for by the user on seeing the limits of Streamlit.
+
+1. **The real Python, in the browser.** `web/src/py/worker.ts` loads Pyodide and the files in `src/genomelens`; `webapi.py` is the only entry point (JSON in, JSON out). Genomes, CSVs and source are imported from the repo, never copied by hand.
+2. **A story, not pages.** Six chapters of short steps (`Beat`): one idea each, words on the left, something to do on the right, then Results. Numbers in the text come from the CSVs through `web/src/data/results.ts`.
+3. **Look.** Cream background, black outlines, blocks of colour. Depth (a thick lower edge) means "you can press this" or "a quantity that piles up"; everything else is flat. Colour meanings are fixed: sun = look here, mint = match, correct, seed-and-extend, coral = mismatch, typo, exact solver, sky = KMP, tanger = greedy, grape = de Bruijn, teal = banded, stone = naive, not found.
+4. **Extras:** guess-first questions, press a letter to break it, the Smith-Waterman table as a landscape, a puzzle to solve by hand, "See the Python", glossary, presenter mode, keyboard control.
+
 ---
 
 ## 8. End-of-phase routine (do this every time)
@@ -331,13 +350,14 @@ Goal: replace the Version 1 demo app with a dashboard a beginner can follow on t
 
 ## 9. Status
 
-**Current phase:** all five phases done: Version 2 with redesigned dashboard. Phase 5 is merged into master. No further phase is planned.
+**Current phase:** all six phases done. Phase 6 (React dashboard) is on branch `phase-6-react-dashboard`, not merged or pushed. No further phase is planned.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
 - [x] Phase 3: Demo app and report material
 - [x] Phase 4: Version 2 improvements
 - [x] Phase 5: Dashboard redesign for beginners
+- [x] Phase 6: React dashboard
 
 **Confirmed project facts** (fill in when the user provides them)
 - Group members: Ali Safdar Saeed, M. Hamid Sarfraz, Saqib Mehmood
@@ -409,6 +429,13 @@ Template:
 - Notes: <anything the next session must know>
 -->
 
+**Phase 6, 2026-12-29: React dashboard**
+- Built: `web/` (six chapters with 25 steps, Home, Results, glossary, code drawer), `src/genomelens/webapi.py`, `tests/test_webapi.py`, `web/tests/content.test.ts`; README, demo script and the dashboard lines of the presentation outline rewritten; 3 new screenshots.
+- Tests: 140 pytest tests (12 new) and 8 vitest tests, all passing. The vitest ones compare the numbers on the site with the report and check that each toy genome behaves as its caption says.
+- Checks on the built site, served from a subfolder: every step fits at 1280 x 720 and, in presenter mode, at 1920 x 1080; the main steps fit at phone width; no console errors; no request leaves the site, so it works offline once loaded. Live numbers match the CSVs (phiX174 30x 1%: greedy 574 contigs, de Bruijn 83).
+- Not checked: Firefox and Safari, a real phone, a screen reader.
+- No algorithm, tracer, result or Streamlit file changed.
+
 ---
 
 ## 10. Decisions, known issues and ideas for later
@@ -463,6 +490,13 @@ Template:
 - (Phase 5) The dev-server launch file used with Claude Code (`.claude/launch.json`) is kept outside the repo.
 - (Deployment, 2026-12-23) At the user's request the dashboard is prepared for Streamlit Community Cloud (branch `master`, main file `app/streamlit_app.py`, Python 3.12). The two genomes that run live, phiX174 and SARS-CoV-2 (about 36 KB together), are committed, and `app/streamlit_app.py` adds `src/` to the import path because the cloud installs only `requirements.txt`.
 
+- (Phase 6) React replaces "Streamlit only" at the user's request. The Streamlit app is kept because its cloud deployment depends on it.
+- (Phase 6) Python runs in the browser through Pyodide instead of behind a server, so the site can be hosted anywhere for free and shows the project's own code. Cost: about 14 MB of files and a few seconds the first time. Runs are slower than desktop Python; the site shows operation counts next to times.
+- (Phase 6) `web/public/pyodide/` is copied from the npm package at build time by a small plugin in `vite.config.ts` and is not committed.
+- (Phase 6) The greedy toy uses a read every 2 letters, not every letter, so all pieces fit on the screen.
+- (Phase 6) Colours checked with a colour-blindness validator; charts also have direct labels and a table view.
+- (Phase 6) Commits go without a Claude co-author line, as the user prefers. Stage files by name: `GenomeLens_Project_Report.pdf` in the root is the user's and is not committed.
+
 ### Known issues
 - E. coli seed-and-extend accuracy is 98.9% even on error-free reads. Checked: the 22 misses are reads that occur 2 to 8 times exactly in the genome (repeats such as rRNA operons), so the true position cannot be told apart; the tie rule picks the lowest. This is expected, not a bug. Since Phase 4 these reads are reported as ambiguous.
 - Wall-clock times in `mapping.csv` are noisy (pure Python on a laptop, other programs running). Use `total_ops` for comparisons between methods.
@@ -485,3 +519,7 @@ Template:
 - A coverage-aware k-mer filter (for example a minimum count that scales with coverage). Phase 3 showed min count 3 at 30x raises N50 18 to 47 times; choosing the threshold from coverage automatically is the next step.
 - A minimum contig length (for example 200 bp) when reporting stats, as real assemblers do.
 - A guided tour mode that plays the demo presets in order.
+- Let visitors paste their own short genome and follow it through all six chapters.
+- A race view: two methods on the same input, playing side by side in step.
+- Links that carry the settings, so a demo state can be shared or bookmarked.
+- A short quiz at the end of each chapter.
