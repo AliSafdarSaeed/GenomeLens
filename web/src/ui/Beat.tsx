@@ -1,12 +1,18 @@
 import type { ReactNode } from 'react'
+import { AlgoTag, type Algo } from './algos'
 
-/** One idea per screen: a few words on the left, the working thing on the right. */
-export function Beat({ title, text, controls, takeaway, say, bar, children }: {
-  title: string; text: ReactNode; controls?: ReactNode; takeaway?: ReactNode; say?: ReactNode; bar?: ReactNode; children: ReactNode
+/** One idea per screen: a few words on the left, the working thing on the right. `algo` names what is running. */
+export function Beat({ title, text, controls, takeaway, say, bar, algo, children }: {
+  title: string; text: ReactNode; controls?: ReactNode; takeaway?: ReactNode; say?: ReactNode; bar?: ReactNode; algo?: Algo[]; children: ReactNode
 }) {
   return (
     <>
       <section className="words" aria-label="Explanation">
+        {algo && algo.length > 0 && (
+          <div className="algos" aria-label="Algorithms on this screen">
+            {algo.map((a) => <AlgoTag key={a} a={a} plain={algo.length > 2} />)}
+          </div>
+        )}
         <h1>{title}</h1>
         <div style={{ display: 'grid', gap: 10 }}>{text}</div>
         {controls && <div className="controls">{controls}</div>}

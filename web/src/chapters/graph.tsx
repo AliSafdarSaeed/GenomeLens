@@ -4,7 +4,7 @@ import { minCount } from '../data/results'
 import { toyReads } from '../data/toys'
 import { usePy } from '../py/client'
 import { Beat } from '../ui/Beat'
-import { css, Flag, fmt, Legend, range, Seg, Slider, Stat, Swatch, Term, Transport, useSteps, Waiting } from '../ui/kit'
+import { css, Flag, fmt, Legend, More, range, Seg, Slider, Stat, Swatch, Term, Transport, useSteps, Waiting } from '../ui/kit'
 import { PHIX } from './problem'
 
 type Graph = {
@@ -107,7 +107,7 @@ function BuildGraph() {
   const edges = useMemo(() => [...new Set(g?.frames.slice(0, s.t + 1).map((x) => x.kmer))], [g, s.t])
   const rest = f ? all.length - edges.length : 0
   return (
-    <Beat title="Another idea: turn scraps into arrows"
+    <Beat algo={['debruijn']} title="Another idea: turn scraps into arrows"
       text={<>
         <p>Comparing every pair of scraps is slow. Instead, chop each scrap into 4-letter words (<Term w="k-mer">k-mers</Term>).</p>
         <p>Each word is an arrow from its first three letters to its last three. Overlapping scraps share words, so <strong>they join up by themselves</strong>.</p>
@@ -142,7 +142,7 @@ function WalkGraph() {
   const spelled = f && f.action === 'back' ? g!.spelled!.slice(-(f.path.length)) : trail.length ? trail[0] + trail.slice(1).map((n) => n.slice(-1)).join('') : ''
   const last = walkable && s.t === g!.walk.length
   return (
-    <Beat title="Walk every arrow once"
+    <Beat algo={['debruijn', 'hierholzer']} title="Walk every arrow once"
       text={<>
         <p>Follow the arrows, using each exactly once, and write down one new letter per step. The letters spell the genome.</p>
         <p>That walk is an <Term w="Eulerian path">Eulerian path</Term>, and <Term w="Hierholzer's algorithm">Hierholzer's algorithm</Term> finds it in linear time: walk until stuck, then back up.</p>
@@ -181,7 +181,7 @@ function Bubble() {
   const odd = useMemo(() => new Set(all.filter((k) => !PLAIN.includes(k))), [all])
   const shown = min === 1 ? all : g?.kept ?? []
   return (
-    <Beat title="A typo makes a detour"
+    <Beat algo={['debruijn']} title="A typo makes a detour"
       text={<>
         <p>One scrap below has one wrong letter. Every word that covers it is wrong too, so the graph grows a false side road.</p>
         <p>But a typo is rare. Its words appear <strong>once</strong>, while true words appear in many scraps. So drop words seen too few times.</p>
@@ -232,14 +232,17 @@ function AssemblyLab() {
   const length = genome === 'phix174' ? PHIX.length : 29903
   const gain = minCount.map((m) => m.gain)
   return (
-    <Beat title="Now a real genome"
+    <Beat algo={['greedy', 'debruijn']} title="Now a real genome"
       text={<p>Both assemblers, real virus, 100-letter reads. One long bar would be perfect.</p>}
       controls={<>
         <Seg label="Genome" value={genome} onChange={setGenome} options={[['phix174', 'phiX174'], ['sarscov2', 'SARS-CoV-2']]} />
-        <Seg label="Coverage" value={coverage} onChange={setCoverage} options={[[10, '10x'], [20, '20x'], [30, '30x']]} />
+
         <Slider label="Typos" min={0} max={2} step={0.5} value={sub} show={`${sub}%`} onChange={setSub} color="coral" />
         <Seg label="Graph: keep words seen at least" value={min} onChange={setMin} options={[[2, 'Twice'], [3, '3 times']]} />
-        <Seg label="Graph: word length" value={k} onChange={setK} options={[[21, '21'], [31, '31'], [41, '41']]} />
+        <More>
+          <Seg label="Coverage (reads per letter)" value={coverage} onChange={setCoverage} options={[[10, '10x'], [20, '20x'], [30, '30x']]} />
+          <Seg label="Graph: word length" value={k} onChange={setK} options={[[21, '21'], [31, '31'], [41, '41']]} />
+        </More>
       </>}
       takeaway={`At 30x and 1% typos, switch from twice to 3 times. In our benchmark, pieces got ${fmt(Math.min(...gain))} to ${fmt(Math.max(...gain))} times longer.`}
       bar={<p>Half of all rebuilt letters sit in pieces at least as long as the <Term w="N50">N50</Term>. Higher is better.</p>}>

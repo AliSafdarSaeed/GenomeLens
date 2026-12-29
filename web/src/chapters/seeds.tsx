@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { banded, correctAt, repeats } from '../data/results'
 import { py, usePy } from '../py/client'
 import { Beat } from '../ui/Beat'
-import { Btn, cleanDna, css, Flag, fmt, Icon, Legend, pct, range, Seg, Slider, Stat, Swatch, Term, Transport, useSteps, Waiting } from '../ui/kit'
+import { Btn, cleanDna, css, Flag, fmt, Icon, Legend, More, pct, range, Seg, Slider, Stat, Swatch, Term, Transport, useSteps, Waiting } from '../ui/kit'
 import { Landscape } from '../ui/Landscape'
 import { flip } from './exact'
 import { PHIX, type SimRead } from './problem'
@@ -37,7 +37,7 @@ function CutSeeds() {
   const alive = run?.frames.filter(good).length ?? 0
   const typos = range(home.length).filter((i) => read[i] !== home[i]).length
   return (
-    <Beat title="A typo ruins the read, not every part of it"
+    <Beat algo={['seed']} title="A typo ruins the read, not every part of it"
       text={<>
         <p>Cut the read into short pieces called <Term w="seed">seeds</Term>, 12 letters each. A typo spoils only the seed it lands in. The rest still match the genome exactly.</p>
         <p><strong>Press letters</strong> to add typos. How many does it take to spoil them all?</p>
@@ -87,7 +87,7 @@ function Votes() {
   const W = 1000, H = 330, x = (p: number) => 20 + (Math.max(0, p) / PHIX.length) * (W - 40)
   const bh = Math.min(24, 250 / Math.max(8, run?.final.best_votes ?? 8))
   return (
-    <Beat title="Let the seeds vote on a place"
+    <Beat algo={['index', 'seed']} title="Let the seeds vote on a place"
       text={<>
         <p>A <Term w="hash index">hash index</Term> lists where every {k}-letter piece of the genome occurs, so each lookup is instant, however long the genome is.</p>
         <p>A hit says "then the read starts <em>here</em>". Each hit drops one block. True hits agree, so they stack.</p>
@@ -136,7 +136,7 @@ function FillTable() {
   const sz = `max(20px, min(50px, calc((100cqw - 260px) / ${b.length + 2}), calc((100cqh - 56px) / ${a.length + 2})))`
   const cell = { width: sz, height: sz, display: 'grid', placeItems: 'center', fontFamily: 'var(--mono)', fontWeight: 650 } as const
   return (
-    <Beat title="Then check how well it fits"
+    <Beat algo={['sw']} title="Then check how well it fits"
       text={<>
         <p>The votes say where to look. <Term w="Smith-Waterman">Smith-Waterman</Term> now lines the read up with that spot, allowing typos and gaps.</p>
         <p>Each cell asks: what is the best score of an alignment ending here? It needs only three neighbours that are already filled. That is <Term w="dynamic programming">dynamic programming</Term>.</p>
@@ -195,7 +195,7 @@ function Ridge() {
     return () => cancelAnimationFrame(id)
   }, [table, round])
   return (
-    <Beat title="The answer is a ridge"
+    <Beat algo={['sw', 'banded']} title="The answer is a ridge"
       text={<>
         <p>This is the same table for a whole 100-letter read with 5 typos, drawn as land. Height is the score.</p>
         <p>The right alignment runs along the ridge. The slopes only lead away from it, so why fill them in? Keep just a <Term w="band">band</Term> around the ridge.</p>
@@ -220,7 +220,7 @@ function Repeats() {
   const W = 1000, x = (p: number) => 20 + (p / (data?.length ?? 1)) * (W - 40)
   const best = Math.max(0, ...(data?.votes.map(([, v]) => v) ?? []))
   return (
-    <Beat title="Sometimes there is no right answer"
+    <Beat algo={['seed']} title="Sometimes there is no right answer"
       text={<>
         <p>Genomes repeat themselves. If a read comes from a <Term w="repeat">repeated</Term> stretch, it fits every copy equally well.</p>
         <p>Guessing would look confident and often be wrong. So we report the tie and call the read <strong>ambiguous</strong>.</p>
@@ -283,13 +283,16 @@ function MappingLab() {
     return () => { clearTimeout(id); token.current++ }
   }, [genome, n, sub, indel])
   return (
-    <Beat title="All methods, same reads"
+    <Beat algo={['naive', 'kmp', 'seed', 'banded']} title="All methods, same reads"
       text={<p>Run live on a real genome. Coloured marks are placed reads; grey blocks are reads the method could not find.</p>}
       controls={<>
         <Seg label="Genome" value={genome} onChange={setGenome} options={[['phix174', 'phiX174'], ['sarscov2', 'SARS-CoV-2']]} />
-        <Slider label="Reads" min={20} max={200} step={20} value={n} onChange={setN} />
+
         <Slider label="Typos" min={0} max={5} step={0.5} value={sub} show={`${sub}%`} onChange={setSub} color="coral" />
-        <Slider label="Extra or missing letters" min={0} max={2} step={0.5} value={indel} show={`${indel}%`} onChange={setIndel} color="coral" />
+        <More>
+          <Slider label="Reads" min={20} max={200} step={20} value={n} onChange={setN} />
+          <Slider label="Extra or missing letters" min={0} max={2} step={0.5} value={indel} show={`${indel}%`} onChange={setIndel} color="coral" />
+        </More>
       </>}
       takeaway={`At 5% typos, seed and extend placed at least ${pct(Math.min(...Object.values(at5)), 1)} of reads correctly on every genome, E. coli included.`}
       bar={<><Legend items={[['mint', 'Correct'], ['sun', 'Ambiguous'], ['coral', 'Wrong'], ['stone', 'Not found']]} /><span className="muted" style={{ marginLeft: 'auto' }} role="status">{busy ? 'Mapping...' : 'Done'}</span></>}>

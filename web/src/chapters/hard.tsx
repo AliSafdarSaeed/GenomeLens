@@ -29,7 +29,7 @@ function Orders() {
   const digits = (x: number) => Math.log10(x)
   const scale = 330 / digits(2.4e18)
   return (
-    <Beat title="Which order is best?"
+    <Beat algo={['heldkarp', 'greedy']} title="Which order is best?"
       text={<>
         <p>Rebuilding a genome means finding the <Term w="Shortest Common Superstring">shortest string</Term> that contains every scrap. That is a question of <strong>order</strong>: which scrap goes first, second, third?</p>
         <p>Add scraps and watch the number of orders.</p>
@@ -61,7 +61,7 @@ function RaceExact() {
   const n = data ? Math.max(data.exact.length, data.greedy.length, 40) : 40
   const same = data && data.exact.length === data.greedy.length
   return (
-    <Beat title="Perfect against quick"
+    <Beat algo={['heldkarp', 'greedy']} title="Perfect against quick"
       text={<>
         <p>Short scraps of phiX174, solved twice. The exact solver checks every set of scraps. Greedy just grabs the biggest overlap.</p>
         <p>Deal new scraps a few times. Can you catch greedy being wrong?</p>
@@ -86,7 +86,7 @@ function Trap() {
   const [k, setK] = useState(3)
   const { data } = usePy<Both>('scs_trap', { k })
   return (
-    <Beat title="A trap built for greedy"
+    <Beat algo={['greedy', 'heldkarp']} title="A trap built for greedy"
       text={<>
         <p>These three scraps are designed to fool it. The biggest overlap is between the yellow and the red one, so greedy joins them at once.</p>
         <p>That buries both ends the blue scrap needed. It has nowhere left to go but the end.</p>
@@ -116,7 +116,7 @@ function Wait() {
   const time = known?.exact ?? last.exact * scsGrowth ** (r - last.R)
   const gain = minCount.map((m) => m.gain)
   return (
-    <Beat title="How long would you wait?"
+    <Beat algo={['heldkarp']} title="How long would you wait?"
       text={<>
         <p>We timed the exact solver up to {last.R} scraps. Each extra one multiplied the time by about <strong>{fmt(scsGrowth, 1)}</strong>.</p>
         <p>phiX174, a tiny virus, needs 1,616 reads at 30x coverage.</p>

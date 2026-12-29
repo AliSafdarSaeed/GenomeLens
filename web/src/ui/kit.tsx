@@ -50,6 +50,11 @@ export function Slider({ label, value, min, max, step = 1, onChange, show, color
   )
 }
 
+/** Less important settings, folded away so the main ones stand out. */
+export function More({ children }: { children: ReactNode }) {
+  return <details className="more"><summary>More options</summary><div className="controls">{children}</div></details>
+}
+
 export function Swatch({ c }: { c: string }) { return <i className="swatch" style={css({ '--c': `var(--${c})` })} /> }
 export function Legend({ items }: { items: [string, string][] }) {
   return <div className="legend">{items.map(([c, t]) => <span key={t}><Swatch c={c} />{t}</span>)}</div>
@@ -79,8 +84,9 @@ export function Term({ w, children }: { w: keyof typeof glossary; children?: Rea
   )
 }
 
-/** Steps 0 .. n-1 with play and pause. Goes back to `from` whenever `key` changes. */
-export function useSteps(n: number, key: string, base = 420, from = 0) {
+/** Steps 0 .. n-1 with play and pause. Goes back to `from` whenever `key` changes. Playback pauses on its own at `stops`. */
+export function useSteps(n: number, key: string, base = 420, from = 0, stops: number[] = []) {
+  const stopKey = stops.join(',')
   const [t, setT] = useState(from)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -88,9 +94,13 @@ export function useSteps(n: number, key: string, base = 420, from = 0) {
   useEffect(() => {
     if (!playing) return
     if (t >= n - 1) { setPlaying(false); return }
-    const id = setTimeout(() => setT((v) => Math.min(n - 1, v + 1)), base / speed)
+    const id = setTimeout(() => {
+      const next = Math.min(n - 1, t + 1)
+      setT(next)
+      if (stopKey.split(',').includes(String(next))) setPlaying(false)
+    }, base / speed)
     return () => clearTimeout(id)
-  }, [playing, t, n, speed, base])
+  }, [playing, t, n, speed, base, stopKey])
   const go = (v: number) => { setPlaying(false); setT(Math.max(0, Math.min(n - 1, v))) }
   const toggle = () => { if (t >= n - 1) { setT(from); setPlaying(true) } else setPlaying(!playing) }
   return { t: Math.min(t, Math.max(0, n - 1)), n, playing, speed, setSpeed, go, toggle }

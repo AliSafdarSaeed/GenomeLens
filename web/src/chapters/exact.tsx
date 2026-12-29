@@ -1,7 +1,8 @@
 import { motion } from 'motion/react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { correctAt, naiveExtra, worstCase } from '../data/results'
 import { usePy } from '../py/client'
+import { AlgoTag } from '../ui/algos'
 import { Beat } from '../ui/Beat'
 import { Btn, cleanDna, css, Flag, fmt, Icon, Legend, pct, Predict, range, Seg, Stat, Term, Transport, useSteps, Waiting } from '../ui/kit'
 import { PHIX, type SimRead } from './problem'
@@ -11,10 +12,11 @@ type KmpFrame = { phase: 'build' | 'scan'; i: number; q: number; match: boolean;
 type Run<F> = { frames: F[]; positions: number[]; comparisons: number }
 type Exact = { naive: Run<NaiveFrame>; kmp: Run<KmpFrame> }
 
+// About 20 letters, so every tile is big enough to read from the back of a room
 const EXAMPLES: Record<string, [string, string]> = {
-  dna: [PHIX.slice(2000, 2036), PHIX.slice(2023, 2029)],
-  repeat: ['ACACACAGTACACACACAGCACACAGACACACAC', 'ACACAG'],
-  worst: ['A'.repeat(32), 'AAAAAC'],
+  dna: [PHIX.slice(2010, 2030), PHIX.slice(2023, 2029)],
+  repeat: ['ACACACAGTACACACACAGC', 'ACACAG'],
+  worst: ['A'.repeat(20), 'AAAAAC'],
 }
 
 type Look = { i: number; j: number; shift: number; match: boolean; kept: number; full: boolean }
@@ -31,7 +33,7 @@ function looks(run: Exact, who: 'naive' | 'kmp'): Look[] {
 }
 
 /** Text on top with a tower per letter (how often it was read), pattern sliding underneath. */
-function SearchBoard({ text, pattern, steps, t, slim }: { text: string; pattern: string; steps: Look[]; t: number; slim?: boolean }) {
+function SearchBoard({ text, pattern, steps, t, slim, ghost }: { text: string; pattern: string; steps: Look[]; t: number; slim?: boolean; ghost?: number }) {
   const now = steps[t]
   const counts = useMemo(() => {
     const c = new Array(text.length).fill(0)
@@ -41,6 +43,7 @@ function SearchBoard({ text, pattern, steps, t, slim }: { text: string; pattern:
   const block = slim ? 9 : 12
   return (
     <div className="strip" style={{ ...css({ '--n': text.length }), display: 'block' }}>
+      {!slim && <p className="row-label" style={{ marginBottom: 6 }}>Text (the genome) on top, pattern (the read) below</p>}
       <div style={{ display: 'flex', alignItems: 'flex-end', height: block * (pattern.length + (slim ? 0 : 1)) + 6 }} aria-hidden="true">
         {counts.map((c, i) => (
           <div key={i} style={{ width: 'var(--t)', height: c * block, flex: 'none', padding: '0 calc(var(--t) * 0.12)', transition: 'height .16s' }}>
@@ -53,12 +56,23 @@ function SearchBoard({ text, pattern, steps, t, slim }: { text: string; pattern:
         {text.split('').map((c, i) => <span key={i} className={`tile ${!slim && now && !now.full && i === now.i ? 'now' : ''}`}>{c}</span>)}
       </div>
       {!slim && now && (
-        <motion.div className="piece" style={{ display: 'flex', marginTop: 16 }} initial={false} animate={{ x: `calc(var(--t) * ${now.shift})` }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
-          {pattern.split('').map((c, j) => {
-            const state = now.full ? 'ok' : j === now.j ? (now.match ? 'ok' : 'bad') : j < now.j ? (j < now.kept ? 'kept' : 'ok') : ''
-            return <span key={j} className={`tile ${state}`}>{c}</span>
-          })}
-        </motion.div>
+        <>
+          {/* a slow glide, so the jump is something you watch, not a teleport */}
+          <motion.div className="piece" style={{ display: 'flex', marginTop: 16 }} initial={false} animate={{ x: `calc(var(--t) * ${now.shift})` }} transition={{ type: 'spring', stiffness: 110, damping: 19 }}>
+            {pattern.split('').map((c, j) => {
+              const state = now.full ? 'ok' : j === now.j ? (now.match ? 'ok' : 'bad') : j < now.j ? (j < now.kept ? 'kept' : 'ok') : ''
+              return <span key={j} className={`tile ${state}`}>{c}</span>
+            })}
+          </motion.div>
+          {ghost !== undefined && (
+            <div style={{ marginTop: 10 }} aria-hidden="true">
+              <div style={{ display: 'flex', opacity: 0.5, outline: '2px dashed var(--ink-3)', outlineOffset: 3, borderRadius: 7, width: 'max-content', transform: `translateX(calc(var(--t) * ${ghost}))` }}>
+                {pattern.split('').map((c, j) => <span key={j} className="tile dim">{c}</span>)}
+              </div>
+              <p className="row-label muted" style={{ marginTop: 6 }}>Faded: where naive would restart, reading it all again</p>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -88,23 +102,30 @@ function useExample(start: string) {
 function Search({ who, start }: { who: 'naive' | 'kmp'; start: string }) {
   const { tools, text, pattern, data } = useExample(start)
   const steps = useMemo(() => (data ? looks(data, who) : []), [data, who])
-  const s = useSteps(steps.length, who + text + pattern, 330)
+  const scan = useMemo(() => (data ? data.kmp.frames.filter((f) => f.phase === 'scan') : []), [data])
+  // KMP's first real jump (a mismatch after some matches) is the moment to stop and look at
+  const firstJump = who === 'kmp' ? steps.findIndex((x) => !x.match && !x.full && x.j > 0) : -1
+  const s = useSteps(steps.length, who + text + pattern, 380, 0, firstJump > 0 ? [firstJump] : [])
   const now = steps[s.t]
   const build = data ? data.kmp.comparisons - data.kmp.frames.filter((f) => f.phase === 'scan' && f.action !== 'found').length : 0
   const reads = steps.slice(0, s.t + 1).filter((x) => !x.full).length
   const again = reads - new Set(steps.slice(0, s.t + 1).filter((x) => !x.full).map((x) => x.i)).size
-  const jump = who === 'kmp' && now && !now.match && now.j > 0 ? data!.kmp.frames.filter((f) => f.phase === 'scan')[s.t].new_q : -1
+  const jump = who === 'kmp' && now && !now.match && now.j > 0 ? scan[s.t].new_q : -1
+  const resumed = who === 'kmp' && now && now.kept > 0 && now.j === now.kept
+  const plural = (k: number) => (k === 1 ? 'letter' : 'letters')
   const say = !now ? 'Type a pattern to start.'
-    : now.full ? <span><b>Full match</b> at position {now.shift}.</span>
-      : now.match ? <span><b>{text[now.i]} matches {pattern[now.j]}.</b> Move to the next letter{who === 'naive' && now.j === pattern.length - 1 ? <>. That was the last one: <b>found at {now.shift}</b></> : ''}.</span>
-        : who === 'naive' ? <span><b>{text[now.i]} is not {pattern[now.j]}.</b> Slide one step right and start again from the first letter.</span>
-          : jump >= 0 ? <span><b>{text[now.i]} is not {pattern[now.j]}.</b> The table says: keep {jump} matched {jump === 1 ? 'letter' : 'letters'} and slide {now.j - jump}. Stay on the same text letter.</span>
-            : <span><b>{text[now.i]} is not {pattern[now.j]}.</b> Nothing matched yet, so move on one letter.</span>
+    : now.full ? <span><b>Found it</b> at position {now.shift}.</span>
+      : resumed ? <span><b>The blue {plural(now.kept)} {now.kept === 1 ? 'is' : 'are'} already known to match,</b> so KMP skips {now.kept === 1 ? 'it' : 'them'} and compares the next one: {text[now.i]} {now.match ? 'matches' : 'is not'} {pattern[now.j]}.</span>
+        : now.match ? <span><b>{text[now.i]} matches {pattern[now.j]}.</b> Move to the next letter{who === 'naive' && now.j === pattern.length - 1 ? <>. That was the last one: <b>found at {now.shift}</b></> : ''}.</span>
+          : who === 'naive' ? <span><b>{text[now.i]} is not {pattern[now.j]}.</b> Slide one step right and start again from the pattern's first letter.</span>
+            : jump > 0 ? <span><b>{text[now.i]} is not {pattern[now.j]}.</b> But KMP remembers what it just matched, <b>{pattern.slice(0, now.j)}</b>. Its end, <b>{pattern.slice(0, jump)}</b>, is how the pattern starts. So it slides {now.j - jump} and keeps those {jump} {plural(jump)}, without going back in the text.</span>
+              : jump === 0 ? <span><b>{text[now.i]} is not {pattern[now.j]}.</b> Nothing it matched can be reused, so the pattern slides past. Still no going back in the text.</span>
+                : <span><b>{text[now.i]} is not {pattern[now.j]}.</b> Nothing matched yet, so move on one letter.</span>
   return who === 'naive' ? (
-    <Beat title="Simplest idea: try every position"
+    <Beat algo={['naive']} title="Simplest idea: try every position"
       text={<>
-        <p>Put the pattern under the text and compare letter by letter. On a mismatch, slide one step and start over.</p>
-        <p>The blocks above each letter count how often it was read. <strong>Red blocks are repeat work.</strong></p>
+        <p>Find a short pattern (a read) inside a long text (the genome). Simplest way: compare letter by letter; on a mismatch, slide one step and start over.</p>
+        <p>Blocks above a letter count how often it was read. <strong>Red blocks are wasted work.</strong></p>
       </>}
       controls={<ExampleTools {...tools} />}
       takeaway={tools.ex === 'worst' ? 'Naive forgets everything it learned at each slide, so it reads the same letters again and again: up to n x m comparisons.' : 'On real DNA a mismatch usually comes early, so little work is wasted. Now try the worst case.'}
@@ -115,62 +136,80 @@ function Search({ who, start }: { who: 'naive' | 'kmp'; start: string }) {
       </>}
     </Beat>
   ) : (
-    <Beat title="KMP never goes back"
+    <Beat algo={['kmp']} title="KMP never goes back"
       text={<>
-        <p>Same search, but on a mismatch KMP looks up how much of the match it can keep. The <strong>blue letters</strong> are known to match, so they are not read again.</p>
-        <p>Only the letter that broke the match gets a second look. Compare the towers with the last search.</p>
+        <p>Same search, one difference: <strong>KMP remembers what it has already matched.</strong> When a letter fails, it checks whether the end of what it matched is also how the pattern starts. If so, it keeps those letters.</p>
+        <p>Press play. It stops by itself at the first time this happens. The faded row shows where naive would have gone instead.</p>
       </>}
       controls={<ExampleTools {...tools} />}
-      takeaway="The pointer in the text only moves forward. Work grows with n + m, not n x m, whatever the input."
+      takeaway="KMP never steps back in the text, so the work grows with the text's length (n + m), never n x m, whatever the input."
       say={say} bar={data && <Transport s={s} color="sky" noun="Comparison" />}>
       {!data ? <Waiting /> : <>
-        <SearchBoard text={text} pattern={pattern} steps={steps} t={s.t} />
-        <div className="stats"><Stat value={reads} label="letters read" /><Stat c="coral" value={again} label="read again" /><Stat value={build} label="to build the table" /></div>
-        <Legend items={[['mint', 'Matched now'], ['sky', 'Kept, not read again'], ['coral', 'Mismatch']]} />
+        <SearchBoard text={text} pattern={pattern} steps={steps} t={s.t} ghost={jump > 0 && now ? now.shift + 1 : undefined} />
+        <div className="stats"><Stat value={reads} label="letters read" /><Stat c="coral" value={again} label="read again" /><Stat value={build} label="spent preparing (next step)" /><Legend items={[['mint', 'Matched now'], ['sky', 'Kept, not read again'], ['coral', 'Mismatch']]} /></div>
       </>}
     </Beat>
   )
 }
 
-function PrefixTable() {
-  const [pattern, setPattern] = useState('ACACAG')
-  const [at, setAt] = useState(4)
-  const { data } = usePy<{ pi: number[] }>('prefix', pattern.length > 1 ? { pattern } : null)
-  const pi = data?.pi.length === pattern.length ? data.pi : null
-  const q = Math.min(at, pattern.length - 1)
-  const keep = pi?.[q] ?? 0
-  const slide = q + 1 - keep
+// One first try that breaks, then where each method puts the pattern next.
+const JT = 'ACACACAGTACA', JP = 'ACACAG'
+
+/** How the pattern fares at shift s: KMP's 3 known letters are not compared again; after a mismatch the rest is never looked at. */
+function tryAt(s: number) {
+  let broke = false
+  return JP.split('').map((c, j) => {
+    if (broke) return 'dim'
+    if (s === 2 && j < 3) return 'kept'
+    if (JT[s + j] === c) return 'ok'
+    broke = true
+    return 'bad'
+  })
+}
+
+function JumpRow({ label, shift, delay, note }: { label: ReactNode; shift: number; delay: number; note: ReactNode }) {
   return (
-    <Beat title="KMP's trick: remember the pattern"
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '12px 0 4px' }}>
+        {label}
+        <motion.span className="muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: delay + 0.6 }}>{note}</motion.span>
+      </div>
+      <motion.div className="piece" style={{ display: 'flex' }} initial={{ x: 0 }} animate={{ x: `calc(var(--t) * ${shift})` }} transition={{ type: 'spring', stiffness: 90, damping: 18, delay }}>
+        {tryAt(shift).map((st, j) => <span key={j} className={`tile ${st}`}>{JP[j]}</span>)}
+      </motion.div>
+    </>
+  )
+}
+
+function JumpChoice() {
+  const { data } = usePy<{ pi: number[] }>('prefix', { pattern: JP })
+  const pi = data?.pi
+  return (
+    <Beat algo={['kmp']} title="How far does each one jump?"
       text={<>
-        <p>Say the first few letters matched and then it broke. We already know what those text letters are: they equal the pattern's own start.</p>
-        <p>So ask once, before searching: <strong>does the matched part end the way the pattern begins?</strong> If so, slide straight there.</p>
+        <p><strong>KMP jumps 2</strong>: the end of what matched, ACA, is how the pattern starts, so those letters already line up.</p>
+        <p><strong>Naive jumps 1</strong> and re-reads from the first letter.</p>
       </>}
-      controls={<label className="field"><span>Pattern</span><input className="text-in" value={pattern} spellCheck={false} onChange={(e) => setPattern(cleanDna(e.target.value, 10))} /></label>}
-      takeaway={<>These numbers are the <Term w="prefix table">prefix table</Term>. It depends only on the pattern and takes O(m) to build.</>}
-      say={pi ? <span>After matching <b>{pattern.slice(0, q + 1)}</b>, {keep ? <>its last {keep} {keep === 1 ? 'letter' : 'letters'} (<b>{pattern.slice(0, keep)}</b>) also start the pattern. Keep {keep}, slide {slide}.</> : <>nothing at its end starts the pattern. Keep 0, slide past it.</>}</span> : 'Type at least two letters.'}>
-      {!pi ? <Waiting /> : (
-        <div className="strip" style={{ ...css({ '--n': pattern.length * 2 - 1, '--max': '58px' }), display: 'block' }}>
-          <p className="row-label" style={{ marginBottom: 8 }}>Matched so far (press a letter to choose how many)</p>
-          <div style={{ display: 'flex' }}>
-            {pattern.split('').map((c, j) => (
-              <button type="button" key={j} aria-label={`${j + 1} letters matched`} aria-pressed={j === q} className={`tile ${j > q ? 'dim' : j > q - keep ? 'kept' : 'ok'}`} onClick={() => setAt(j)}>{c}</button>
-            ))}
+      controls={pi && (
+        <div style={{ display: 'grid', gap: 4 }}>
+          <span className="row-label">How KMP knew: its cheat sheet</span>
+          <div className="strip" style={{ ...css({ '--n': JP.length, '--max': '2.2rem' }), display: 'block' }}>
+            <div style={{ display: 'flex' }}>{JP.split('').map((c, j) => <span key={j} className={`tile ${j < 5 ? 'ok' : 'dim'}`}>{c}</span>)}</div>
+            <div style={{ display: 'flex' }}>{pi.map((v, j) => <span key={j} className={`tile ${j === 4 ? 'now' : ''}`}>{v}</span>)}</div>
           </div>
-          <motion.div className="piece" style={{ display: 'flex', marginTop: 14 }} initial={false} animate={{ x: `calc(var(--t) * ${slide})` }} transition={{ type: 'spring', stiffness: 220, damping: 22 }}>
-            {pattern.split('').map((c, j) => <span key={j} className={`tile ${j < keep ? 'kept' : ''}`}>{c}</span>)}
-          </motion.div>
-          <p className="row-label" style={{ margin: '42px 0 8px' }}>The table: letters kept after matching up to here</p>
-          <div style={{ display: 'flex', alignItems: 'flex-end', height: 'calc(var(--t) * 2.2)' }}>
-            {pi.map((v, j) => (
-              <button type="button" key={j} onClick={() => setAt(j)} aria-label={`Table entry ${j}: ${v}`} style={{ width: 'var(--t)', padding: 0, border: 0, background: 'none', display: 'grid', justifyItems: 'center', gap: 4 }}>
-                <motion.span initial={false} animate={{ height: 4 + v * 17 }} style={{ width: '70%', display: 'block', background: v ? 'var(--sky)' : 'var(--ink)', border: '2px solid var(--ink)', borderRadius: '6px 6px 0 0' }} />
-                <b className="mono" style={{ fontSize: '1.15rem', background: j === q ? 'var(--sun)' : 'none', borderRadius: 6, padding: '0 9px' }}>{v}</b>
-              </button>
-            ))}
-          </div>
+          <span className="muted">After 5 matched letters: keep {pi[4]}, so jump 5 - {pi[4]} = {5 - pi[4]}.</span>
         </div>
       )}
+      takeaway={<>KMP works out each jump once, before searching, from the pattern alone. That list is its cheat sheet, the <Term w="prefix table">prefix table</Term>.</>}
+      say={<span>First try: <b>ACACA</b> matched, then the text has <b>C</b> where the pattern needs <b>G</b>. <b>KMP jumps 2, naive jumps 1.</b></span>}>
+      <div className="strip" style={{ ...css({ '--n': JT.length, '--max': '2.8rem' }), display: 'block' }}>
+        <p className="row-label" style={{ marginBottom: 4 }}>Text (the genome)</p>
+        <div style={{ display: 'flex' }}>{JT.split('').map((c, i) => <span key={i} className={`tile ${i === 5 ? 'now' : ''}`}>{c}</span>)}</div>
+        <p className="row-label" style={{ margin: '12px 0 4px' }}>First try</p>
+        <div className="piece" style={{ display: 'flex' }}>{JP.split('').map((c, j) => <span key={j} className={`tile ${j < 5 ? 'ok' : 'bad'}`}>{c}</span>)}</div>
+        <JumpRow label={<AlgoTag a="kmp" plain />} shift={2} delay={0.4} note={<>jumps <b>2</b>, keeps ACA, checks the rest: <b>found</b></>} />
+        <JumpRow label={<AlgoTag a="naive" plain />} shift={1} delay={1.4} note={<>jumps <b>1</b>: C is not A, fails and slides again</>} />
+      </div>
     </Beat>
   )
 }
@@ -181,7 +220,7 @@ function Race() {
   const per = 100_000
   const extra = [Math.min(...naiveExtra), Math.max(...naiveExtra)]
   return (
-    <Beat title="Does the guarantee matter?"
+    <Beat algo={['naive', 'kmp']} title="Does the guarantee matter?"
       text={<>
         <p>Left alone on a hostile input, naive reads nearly every letter once per pattern position. KMP reads each at most about twice.</p>
         <p>Below is the same contest on {fmt(w.size)} letters with a 100-letter pattern, from our benchmark.</p>
@@ -193,7 +232,7 @@ function Race() {
             const steps = looks(data, who)
             return (
               <div key={who}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span className="row-label">{who === 'naive' ? 'Naive' : 'KMP'}</span><span className="num">{data[who].comparisons} comparisons</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><AlgoTag a={who} plain /><span className="num">{data[who].comparisons} comparisons</span></div>
                 <SearchBoard slim text={EXAMPLES.worst[0]} pattern={EXAMPLES.worst[1]} steps={steps} t={steps.length - 1} />
               </div>)
           })}
@@ -236,7 +275,7 @@ function BreakIt() {
   const typos = range(home.length).filter((i) => read[i] !== home[i]).length
   const one = correctAt('kmp', 0.01)
   return (
-    <Beat title="Now break one letter"
+    <Beat algo={['kmp']} title="Now break one letter"
       text={<>
         <p>A real 100-letter read, searched with KMP in all of phiX174. It is found at once.</p>
         <p><strong>Press any letter</strong> to turn it into a typo, and the search runs again.</p>
@@ -266,4 +305,4 @@ function BreakIt() {
 }
 
 export const exactBeats = [
-  () => <Search key="n" who="naive" start="dna" />, PrefixTable, () => <Search key="k" who="kmp" start="worst" />, Race, BreakIt]
+  () => <Search key="n" who="naive" start="dna" />, () => <Search key="k" who="kmp" start="repeat" />, JumpChoice, Race, BreakIt]

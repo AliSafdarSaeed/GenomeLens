@@ -29,7 +29,7 @@ function Puzzle() {
   }
   const longest = Math.max(...parts.map((p) => p.seq.length))
   return (
-    <Beat title="You try it first"
+    <Beat algo={['greedy']} title="You try it first"
       text={<>
         <p>Five scraps, one lost genome. When the <strong>end</strong> of one scrap equals the <strong>start</strong> of another, they probably sat side by side. That shared part is an <Term w="overlap">overlap</Term>.</p>
         <p>Press the scrap that goes first, then the one that follows it.</p>
@@ -107,7 +107,7 @@ function WatchGreedy() {
   const last = frames.length > 0 && s.t === frames.length
   const right = last && data!.contigs.length === 1 && data!.contigs[0] === genome
   return (
-    <Beat title="Greedy: always take the biggest overlap"
+    <Beat algo={['greedy']} title="Greedy: always take the biggest overlap"
       text={<>
         <p>List every overlap, longest first. Take the top one and join those two scraps. Repeat until nothing is left to join.</p>
         <p>It never changes its mind. That is what makes it <Term w="greedy">greedy</Term>, and fast.</p>
