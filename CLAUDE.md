@@ -350,7 +350,7 @@ Goal: a front end that looks good, is easy to follow, and leaves a visitor under
 
 ## 9. Status
 
-**Current phase:** all six phases done. Phase 6 (React dashboard) is on branch `phase-6-react-dashboard`, on GitHub but not merged into master. No further phase is planned.
+**Current phase:** all six phases done. Phase 6 (React dashboard) was built on branch `phase-6-react-dashboard` and is merged into master. No further phase is planned.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
