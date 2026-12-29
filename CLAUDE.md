@@ -350,7 +350,7 @@ Goal: a front end that looks good, is easy to follow, and leaves a visitor under
 
 ## 9. Status
 
-**Current phase:** all six phases done. Phase 6 (React dashboard) is on branch `phase-6-react-dashboard`, not merged or pushed. No further phase is planned.
+**Current phase:** all six phases done. Phase 6 (React dashboard) is on branch `phase-6-react-dashboard`, on GitHub but not merged into master. No further phase is planned.
 
 - [x] Phase 1: Setup, data and mapping
 - [x] Phase 2: Assembly and evaluation
@@ -435,6 +435,7 @@ Template:
 - Checks on the built site, served from a subfolder: every step fits at 1280 x 720 and, in presenter mode, at 1920 x 1080; the main steps fit at phone width; no console errors; no request leaves the site, so it works offline once loaded. Live numbers match the CSVs (phiX174 30x 1%: greedy 574 contigs, de Bruijn 83).
 - Not checked: Firefox and Safari, a real phone, a screen reader.
 - No algorithm, tracer, result or Streamlit file changed.
+- Follow-up: merged Saqib's 5 commits from `origin/master` (edge-case, integration, navigation and benchmark tests, Streamlit docstrings, README setup guide) into the branch. Only `README.md` conflicted. 178 pytest tests and 8 vitest tests, all passing.
 
 ---
 

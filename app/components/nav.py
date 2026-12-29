@@ -41,10 +41,12 @@ LEARNING_PATH = [p for p in PAGES if p.on_path]
 
 
 def spec(path: str) -> PageSpec:
+    """Look up a registered view by its path relative to the app directory."""
     return next(p for p in PAGES if p.path == path)
 
 
 def first_of(section: str) -> PageSpec:
+    """Return the first registered page in a sidebar section, in navigation order."""
     return next(p for p in PAGES if p.section == section)
 
 

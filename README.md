@@ -16,19 +16,57 @@ Version 1 (phases 1 to 3) built the pipeline above. Version 2 (phase 4) adds fou
 - **Indels in the simulator.** Reads can now have insertions and deletions as well as substitutions. With 1% substitutions plus 1% indels, KMP maps 9 to 15% of reads; seed-and-extend still maps 100%.
 - **Repeat-aware mapping.** Seed-and-extend aligns up to 10 tied candidates and reports each read as correct, ambiguous, wrong or unmapped. On E. coli all 22 old error-free misses are now ambiguous, and for all 36 ambiguous reads the number of tied places equals the number of exact copies in the genome.
 
-## Install
+## Quick start
 
-Needs Python 3.10 or newer and an internet connection for the download step.
+Use Python 3.10 or newer. Run these commands from the repository root, where `pyproject.toml` lives.
+The dashboard can use the two bundled genomes, benchmark CSVs and figures immediately after installation.
+You can skip the download, simulation and benchmark scripts for a demo.
+These commands open the earlier Streamlit dashboard. For the new web dashboard, see [Dashboard](#dashboard).
 
-```
+### Windows PowerShell
+
+```powershell
 python -m venv .venv
-.venv\Scripts\activate        # Windows
-source .venv/bin/activate     # macOS / Linux
-pip install -r requirements.txt
-pip install -e .
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install -e .
+python -m streamlit run app/streamlit_app.py
 ```
 
-## Run, in this order
+### macOS and Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip install -e .
+python -m streamlit run app/streamlit_app.py
+```
+
+## How the components fit together
+
+```mermaid
+flowchart LR
+    F[FASTA files] --> S[Read simulation]
+    S --> A[Mapping and assembly]
+    A --> M[Evaluation metrics]
+    M --> B[Benchmark CSVs]
+    B --> P[Report figures]
+    B --> D[Streamlit dashboard]
+    P --> D
+    A --> D
+    T[Step-by-step tracers] --> D
+```
+
+The scripts save results for later use. The dashboard reads those files for charts and downloads.
+Its interactive labs call the Python algorithms directly. The walkthroughs use tracers whose results
+are checked against the algorithms in `tests/test_tracers.py`.
+
+## Reproduce the full pipeline
+
+The download step needs internet access and updates `data/MANIFEST.md` for newly fetched files.
+Simulation writes to `data/reads/`. **Steps 3–6 overwrite tracked benchmark CSVs and figures.**
+To run tests alone, see the [testing guide](tests/README.md).
 
 | Step | Command | Output | Time |
 |---|---|---|---|
@@ -38,7 +76,7 @@ pip install -e .
 | 4. Worst-case benchmark | `python scripts/run_worst_case_benchmark.py` | `mapping_worst_case.csv`, 1 figure | a few seconds |
 | 5. Assembly benchmark | `python scripts/run_assembly_benchmarks.py` | `assembly.csv`, 3 figures | under a minute |
 | 6. Exact superstring benchmark | `python scripts/run_scs_benchmark.py` | `scs_exact.csv`, 2 figures | 40 to 50 minutes |
-| 7. Tests | `pytest` | 140 tests | about 1.5 minutes |
+| 7. Tests | `python -m pytest -rs` | Test results and skip reasons | varies by machine |
 | 8. Dashboard | `npm install`, then `npm run dev` (both in `web/`) | prints a local address to open | under a minute |
 
 Notes:
@@ -46,7 +84,13 @@ Notes:
 - Step 2 also writes reads with indels: `<genome>_cov10_sub0.01_indel<rate>.csv` for phiX174, SARS-CoV-2 and lambda.
 - Steps 3 to 6 overwrite the committed results. Each takes `--plots-only` to redraw its figures from the existing CSV without rerunning.
 - In step 6 no single instance took more than about 95 seconds on our laptop. Instance counts are fixed (40 per R up to R = 16; at R = 18 and 20, 7 and 3 for phiX174 and 30 for planted repeats), so a rerun gives the same rows on any machine. `--only-repeats` reruns just the planted-repeats part.
-- Some tests and the app need the downloaded genomes; without them those tests are skipped.
+- Some tests require local data. The bundled FASTA files cover the dashboard demos. One simulation regression test also requires a generated reads CSV.
+
+## Troubleshooting
+
+- **PowerShell blocks activation** — Use `.\.venv\Scripts\python.exe` in place of `python` for the install, test and launch commands. This leaves the shell policy unchanged.
+- **Python cannot import genomelens** — Run `python -m pip install -e .` from the repository root using the same interpreter that runs pytest.
+- **Dashboard tests report missing widgets or a fragment error** — Streamlit 1.51.0 rejected the `key` argument to `st.fragment` during testing. The suite passed with 1.69.0 on Python 3.13. Check your environment with `python -m pip show streamlit`. To reproduce the tested version in your virtual environment, run `python -m pip install streamlit==1.69.0`.
 
 ## Dashboard
 
@@ -92,7 +136,7 @@ The earlier Streamlit dashboard is still in `app/` and still works: `streamlit r
 - `scripts/`: command-line entry points (no algorithm code)
 - `tests/`: pytest tests
 - `web/`: the web dashboard (chapters in `web/src/chapters/`, shared parts in `web/src/ui/`, the Python worker in `web/src/py/`); it calls the algorithms through `src/genomelens/webapi.py`
-- `app/`: the earlier Streamlit dashboard
-- `data/`: downloaded genomes and simulated reads (not committed; `data/MANIFEST.md` lists the sources)
+- `app/`: the earlier Streamlit dashboard (`streamlit_app.py`, pages in `app/views/`, shared parts in `app/components/`)
+- `data/` includes `raw/phix174.fasta` and `raw/sarscov2.fasta`. Git ignores the other downloaded genomes and generated reads. See [the manifest](data/MANIFEST.md) for sources.
 - `results/`: benchmark CSVs and figures
 - `docs/`: report notes, presentation outline, demo script and dashboard screenshots

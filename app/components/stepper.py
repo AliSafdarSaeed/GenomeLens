@@ -18,16 +18,19 @@ _PLAYERS = "_gl_players"
 
 
 def _keys(key: str) -> dict[str, str]:
+    """Namespace widget and playback state so multiple players can share a page."""
     return {k: f"{key}__{k}" for k in ("step", "playing", "speed", "rerun", "sig")}
 
 
 def _pause_all_but(key: str) -> None:
+    """Stop playback for the other players without losing their frame positions."""
     for other in st.session_state.get(_PLAYERS, set()):
         if other != key:
             st.session_state[f"{other}__playing"] = False
 
 
 def _on_play(key: str, last: int) -> None:
+    """Toggle playback, restarting at frame zero if the player reached the end."""
     k = _keys(key)
     ss = st.session_state
     playing = not ss[k["playing"]]
@@ -40,6 +43,7 @@ def _on_play(key: str, last: int) -> None:
 
 
 def _on_step(key: str, delta: int, last: int) -> None:
+    """Pause and move by delta frames, clamping the frame index to [0, last]."""
     k = _keys(key)
     ss = st.session_state
     if ss[k["playing"]]:
@@ -49,6 +53,7 @@ def _on_step(key: str, delta: int, last: int) -> None:
 
 
 def _on_reset(key: str) -> None:
+    """Return to frame zero and stop the timer if it was running."""
     k = _keys(key)
     ss = st.session_state
     if ss[k["playing"]]:
@@ -58,6 +63,7 @@ def _on_reset(key: str) -> None:
 
 
 def _on_slider(key: str) -> None:
+    """Keep the frame selected by the slider and suspend automatic advancement."""
     k = _keys(key)
     if st.session_state[k["playing"]]:
         st.session_state[k["playing"]] = False
@@ -65,6 +71,7 @@ def _on_slider(key: str) -> None:
 
 
 def _on_speed(key: str) -> None:
+    """Request a new fragment interval only when playback is active."""
     k = _keys(key)
     if st.session_state[k["playing"]]:
         st.session_state[k["rerun"]] = True
@@ -101,6 +108,7 @@ def stepper(key: str, n_frames: int, render: Callable[[int], None], *,
 
     @st.fragment(run_every=interval, key=f"{key}__frag")
     def body() -> None:
+        # Consume the flag once so the full rerun can rebuild the timer without looping.
         if ss.pop(k["rerun"], False):
             st.rerun()
         if ss[k["playing"]]:
